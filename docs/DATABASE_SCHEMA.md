@@ -1,0 +1,23 @@
+# Store schema
+The [initial SQL migration](../supabase/migrations/20261226051455_store_foundation.sql) defines each column, type, check, index and policy. It creates 24 public tables plus private.admin_memberships. Every public table has a UUID primary key and timestamp trigger. Foreign keys restrict deletion by default. Cart and wishlist items cascade on parent deletion. Monetary values use INR paise. Enforce safe integer bounds when converting bigint values to JavaScript.
+
+| Domain | Relationships and invariants |
+|---|---|
+| Identity | auth.users owns a unique profile, multiple addresses and orders. Anonymous Auth sessions also have unique user IDs. Staff membership is separate. |
+| Catalog | Categories contain products. Images have a unique position per product. Variants have unique SKUs and normalized size/color pairs per product. Inventory holds one balance per variant. |
+| Shopping | One cart and wishlist per identity. No repeated variant in a cart or repeated product in a wishlist. |
+| Fulfillment | Orders snapshot contact, address and totals. Lines preserve SKU, name, size, color, price and adjustments. Status history is separate from the single shipment and line-level return requests. |
+| Inventory | A reservation references a purchased variant. Available equals on_hand minus reserved. Movement operation keys prevent duplicate adjustments. |
+| Payments | One order can have many attempts but at most one captured or collected payment. Refunds reference a payment and unique operation key. |
+| Other | Coupons use fixed paise or basis points. One redemption per order. Reviews reference a unique purchased line. Settings have unique keys. |
+
+## Contract distribution
+cust/src/types/contract.ts is the reviewed row model. Copy it unchanged into admin after every schema change and compare SHA-256 checksums. No runtime cross-imports. Once a hosted project is approved, generate Supabase TypeScript definitions from the public schema in cust, compare the row types to these interfaces, and promote the same reviewed revision to both clients. Customer maps to profiles and Delivery to shipments. JSON snapshots need runtime validation.
+
+## Future transaction requirements
+The migration supplies structural constraints. Business routines, event recording, verified guest recovery and audit logging are pending. The following rules require server implementation before enabling checkout.
+
+## State and consistency rules
+Fulfillment: pending_payment -> confirmed -> processing -> shipped -> delivered; pending_payment/confirmed/processing -> cancelled subject to business policy. Return request separate: requested -> approved/rejected -> received -> resolved. Payment attempts: pending -> authorized -> captured/failed; failed may reconcile to captured only with verified evidence. COD: pending_collection -> collected or cancelled. Refunds: requested -> submitted -> succeeded/failed, and aggregate refunded state derived from successful refunds. Never let payment events regress fulfillment or mark a failed attempt as an order-wide cancellation. Permit only one captured successful payment per order; multiple captures raise a reconciliation exception.
+
+Lock inventory rows in deterministic variant order, verify available = on_hand - reserved, reserve all lines atomically or reject all. Lock coupon row to enforce caps; reserve coupon redemption alongside inventory. Finalize capture/COD once by locking order/payment, consuming held reservations (decrement reserved and on_hand), insert movements with unique operation keys. Release only still-held reservation once; cancelled unshipped consumed inventory can restore via one audited movement. Returned stock is restored only after receipt/inspection and never merely on refund; validate cumulative returned quantities. Lock payment for refund limits; aggregate pending/successful amounts cannot exceed captured amount. Enforce arithmetic total = subtotal - discount + shipping + tax, discount <= subtotal, and cross-row state/quantity rules in future trusted transactional routines. Do not store client-calculated totals as authority. Order history and movement records are append-only.

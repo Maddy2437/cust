@@ -1,0 +1,4 @@
+# Day 1 · cust
+The original main branch contained a title-only README. This revision adds the independent Vite shell, locked dependencies, strict TypeScript, ESLint, formatting, Tailwind tokens, routing, a Supabase client and endpoint probe, shared domain interfaces and deployment guidance. Only cust owns the initial migration and SQL smoke test.
+
+Dependency installation, lint, typecheck, production build and Chromium startup at widths 360 and 1280 passed. The shared migration passed an isolated PGlite run using simulated Auth roles. Checks covered catalog visibility, cross-owner restrictions, payment write denial, staff MFA and revocation. This is partial coverage. Hosted database access, Auth, Storage, function security and production deployment are unverified. No store project was identified. Configure the public variables from the same approved project in both apps. No commerce features shipped. Review project context for policy decisions before proceeding.

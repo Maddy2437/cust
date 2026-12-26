@@ -1,0 +1,6 @@
+# Local setup and hosting
+Use Node 24 and npm. Run npm ci, copy .env.example to ignored .env.local, then npm run dev -- --port 5173. Restart after changing env. Both apps require the same VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY from a dedicated store Supabase project. Use a modern publishable key. VITE_RAZORPAY_KEY_ID is reserved for future checkout and may stay blank. All VITE_ values reach browsers. Never commit real configuration. Keep privileged Supabase credentials and future Razorpay secrets in trusted function secrets.
+
+Choose the store project, inspect existing migrations, then apply the reviewed cust migration once. Configure approved Auth redirect origins and MFA. Set up anonymous sign-in and private Storage policies before those features ship. Use Check connection in each app to issue a read-only categories request. Success verifies only endpoint access. Without both variables the shell shows missing configuration.
+
+Import Maddy2437/cust separately through Vercel GitHub integration. Use repository root, main production branch, Vite, npm ci, npm run build and dist. Configure the two public variables separately in each project. Keep previews on test data. SPA fallback lives in vercel.json. Confirm direct route refresh before release. No deployment is required for local checks.

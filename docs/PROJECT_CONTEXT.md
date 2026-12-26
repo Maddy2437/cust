@@ -1,0 +1,13 @@
+# Project context
+Single clothing merchant: sarees, kurtis, co-ord sets, ethnic, women's, kids' and related apparel. One owner, initially fewer than 20 orders/day. Two independent frontends (cust and admin) and one shared Supabase backend; Vercel hosting; Razorpay and cash on delivery; manual courier dispatch. Registered and guest checkout. No marketplace, automated courier integration, Express server or Render instance. Premium original brand aesthetic; no imitation of a proprietary storefront interface.
+
+## Decisions pending owner approval
+- Brand name/logo/colors, product imagery rights and initial catalog/SKU sizing conventions.
+- Delivery coverage/PIN rules, shipping fees/free threshold, COD availability and handling, manual courier process.
+- Taxes, invoice requirements and rounding, discount/coupon stacking (proposed: one coupon/order).
+- Cancellation window, return/exchange eligibility, return shipping, restock inspection and refund timelines.
+- Authentication email/SMS channel, guest verification and notification service, admin accounts and MFA.
+- Reservation duration, capture behavior and reconciliation schedule, audit/PII retention, backup budget.
+- Production domains, hosting and Supabase project ownership, payment-provider merchant readiness, expected budget.
+- Review moderation and analytics definitions; define net revenue vs gross collected.
+Defaults are proposals, not live store policies. Business owner supplies approved policy copy and legal/tax treatment before release.

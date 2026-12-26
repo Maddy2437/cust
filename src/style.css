@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@theme {
+  --color-accent: #76364a;
+  --color-paper: #fcf7ef;
+  --color-ink: #34252c;
+  --font-display: Georgia, serif;
+}
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: system-ui, sans-serif;
+}
+:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 4px;
+}

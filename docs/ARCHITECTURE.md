@@ -1,0 +1,52 @@
+# Shared store architecture
+## Boundaries and ownership
+Two independent React + TypeScript (strict) + Vite + Tailwind + React Router + Lucide applications deploy to distinct Vercel projects. Both use the same Supabase URL and publishable key for each environment. There is one PostgreSQL source of truth, no Express/Render service, no monorepo and no vendor tenancy. Catalog refresh on navigation or after mutation is sufficient at the anticipated volume; realtime is optional. The cust repository owns versioned migrations, functions, DB tests and generated type source; cust consumes the same generated schema types, pinned to a compatible revision. Breaking changes require coordinated releases; additive migrations first, then both clients, then removal of obsolete fields. Never run migrations from both deployments.
+
+```mermaid
+flowchart TB
+ C[cust Vercel SPA] --> S[Supabase Auth and Data API]
+ A[admin Vercel SPA] --> S
+ C --> F[Supabase Edge Functions]
+ A --> F
+ S --> D[(PostgreSQL + RLS)]
+ S --> B[Storage]
+ F --> D
+ F --> R[Razorpay]
+ R --> F
+```
+
+## Application boundaries
+Each app owns its lockfile, Vite config, React Router entry point, Tailwind theme, connection component and Supabase client. The storefront uses editorial typography and warm colors. The dashboard uses system typography and neutral surfaces. Both share accent and focus tokens. Add feature folders as workflows arrive. Only cust/supabase owns SQL and function sources. No privileged workflow is active in these shells.
+
+## Canonical database
+See [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md). Store prices as integer INR paise; amounts are recomputed server-side, never client-authoritative. Separate fulfillment, payment, refund and reservation state. Historical order lines and delivery addresses are snapshots. Archive products instead of deleting referenced records.
+
+## Current access
+See [security](SECURITY.md) for implemented policies. The following workflows are future designs. All business mutations outside the owner-managed tables remain disabled for browser roles.
+
+## Trusted operations
+Routine RLS-protected customer profile/address/cart/wishlist and catalog reads use client API. Admin reads and noncritical catalog edits can use RLS; stock, checkout and state transitions are server-authoritative. Edge Functions orchestrate external APIs, call scoped transactional DB routines and verify authorization. Proposed functions:
+- checkout-quote: price, stock availability, coupon, tax and shipping quote from DB.
+- create-checkout: validate owner/contact/address/variant/qty, immutable quote, coupon and idempotency key; atomic DB reservation + pending order creation; create external order for online mode, return only checkout data.
+- verify-payment: authenticate order owner; compare signed gateway response to stored provider order ID; fetch gateway status and confirm amount/currency/capture before finalizing.
+- payment-webhook: public endpoint with gateway signature authentication on exact raw bytes before parsing; dedup by provider event ID, handle retries/out-of-order delivery; no session JWT required for this endpoint only.
+- reconcile-payments / expire-reservations: scheduled trusted tasks; reconcile unknown outcomes and late capture before releasing, retry failed tasks, alert on discrepancy.
+- admin-order-action, admin-stock-adjustment, admin-refund: active membership/MFA, validate transition or return disposition, audit actor.
+- guest-order-claim, request-cancellation, request-return, review-submit: owner check, verified claims/eligibility, rate limit.
+All money/stock actions use DB transactions; external calls are outside DB transactions and tracked with durable attempts and reconciliation, not assumed atomic. Write sanitized correlation IDs, never full addresses, access tokens or card details.
+
+## Payment lifecycle
+1. Server recalculates checkout in paise, creates immutable local order + reservations under transaction and checkout idempotency key, records attempt before calling gateway.
+2. Online: trusted function creates gateway order; stores provider order ID and returns publishable key ID + amount + provider order ID. If response uncertain, reconcile before retrying; do not generate another payable attempt blindly.
+3. Gateway hosted checkout collects payment. Callback is advisory; server verifies HMAC over stored gateway order ID and payment ID using secret; constant-time comparison. Verify provider record matches stored amount/currency/order and captured status.
+4. Webhook validates raw signature with distinct webhook secret, records unique event and applies monotonic transitions in a DB transaction; retries are safe. A captured payment finalizes the order once, consumes reservation and applies coupon once. A failed attempt does not cancel a subsequently captured order. Payment authorized but not captured is not paid.
+5. COD uses no gateway: confirm order and consume reservation atomically; COD status remains unpaid until authorized collection evidence recorded. Cancellation/returns use audited transitions and restore stock only once when eligible.
+6. Timeout: release reserved stock only after safe reconciliation; captured after release triggers manual exception/refund workflow, not overselling. Refund initiation stores idempotent local attempt and reconciles gateway result, partial sums bounded by captured amount; return inventory is separate from refund.
+No sensitive card data is stored.
+
+## Deployment / operations
+Two Vercel Vite builds (npm ci; npm run build; dist); configure SPA fallback to index.html, independent domains and preview deployments. Production frontends share one production Supabase project; use local Supabase or a separate non-production project for dev/test, never production PII in previews. The cust repository owns migration release, generated types and function deployment; deploy compatible backend before clients. Maintain CI lint/typecheck/test/build on both, DB policy + concurrency tests in cust. Backups/restore drill, rate-limit abuse, monitor errors and payment reconciliation. Retain audit records and define retention schedule. Test online payments with a test environment only until business owner approves production readiness.
+
+## References and open decisions
+Official docs: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Edge Function auth](https://supabase.com/docs/guides/functions/auth), [Razorpay checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps), [Vercel Vite](https://vercel.com/docs/frameworks/frontend/vite).
+See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [roadmap](https://github.com/Maddy2437/admin/blob/main/docs/ROADMAP.md) for business decisions and phase gates.
