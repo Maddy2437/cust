@@ -50,3 +50,7 @@ Two Vercel Vite builds (npm ci; npm run build; dist); configure SPA fallback to 
 ## References and open decisions
 Official docs: [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [API keys](https://supabase.com/docs/guides/getting-started/api-keys), [Edge Function auth](https://supabase.com/docs/guides/functions/auth), [Razorpay checkout](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps), [Vercel Vite](https://vercel.com/docs/frameworks/frontend/vite).
 See [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [roadmap](https://github.com/Maddy2437/admin/blob/main/docs/ROADMAP.md) for business decisions and phase gates.
+
+
+## Day 4 storefront
+Layout owns navigation, settings and the existing session. Home/Shop/Product pages use reusable resource, price/filter, image and card modules under src/features/storefront. Query parameters define a shop request; server joins product/category/variant and narrow inventory availability projection, sorts the matched variant price, then paginates. Product detail joins published product/category, reads ordered image metadata and active-variant availability; cards and galleries batch short-lived private signed URLs. No whole-catalog client download, no raw inventory reads, no admin or checkout authorization changes. Customer-only RPC additions live in the canonical cust migration; admin consumes the unchanged existing contracts.

@@ -1076,6 +1076,54 @@ export type Database = {
           total_orders: number;
         }[];
       };
+      storefront_catalog: {
+        Args: {
+          p_category?: string;
+          p_color?: string;
+          p_exclude_slug?: string;
+          p_featured?: boolean;
+          p_limit?: number;
+          p_max_paise?: number;
+          p_min_paise?: number;
+          p_offset?: number;
+          p_search?: string;
+          p_size?: string;
+          p_sort?: string;
+        };
+        Returns: {
+          category_name: string;
+          category_slug: string;
+          effective_price_paise: number;
+          featured: boolean;
+          image_alt: string;
+          image_path: string;
+          name: string;
+          price_varies: boolean;
+          product_id: string;
+          published_at: string;
+          regular_price_paise: number;
+          slug: string;
+        }[];
+      };
+      storefront_options: {
+        Args: { p_category?: string };
+        Returns: {
+          kind: string;
+          value: string;
+        }[];
+      };
+      storefront_variants: {
+        Args: { p_slug: string };
+        Returns: {
+          color: string;
+          price_paise: number;
+          quantity_limit: number;
+          sale_price_paise: number;
+          size: string;
+          sku: string;
+          variant_id: string;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;

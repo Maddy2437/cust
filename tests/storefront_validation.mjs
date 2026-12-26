@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {readFilters,filterParams,pricePaise,validateFilters,effectivePrice,currency} from "../src/features/storefront/filters.ts";
+assert.equal(pricePaise("799.99"),79999);
+assert.equal(pricePaise("0"),0);
+assert.equal(pricePaise(""),undefined);
+for(const v of ["-1","9.999","2e3","abc","90071992547410"])assert.throws(()=>pricePaise(v));
+const f=readFilters(new URLSearchParams("q=kurti&min=50&max=1000&category=kurtis&size=M&color=Red&sort=price_desc&page=2"));
+assert.equal(f.page,2);assert.equal(f.sort,"price_desc");assert.equal(validateFilters(f).max,100000);
+assert.deepEqual(readFilters(filterParams(f)),f);
+assert.equal(readFilters(new URLSearchParams("page=0&sort=invalid")).page,1);
+assert.throws(()=>validateFilters({...f,min:"200",max:"100"}));
+assert.equal(effectivePrice({price_paise:99900,sale_price_paise:89900}),89900);
+assert.equal(effectivePrice({price_paise:10000,sale_price_paise:12000}),10000);
+assert.equal(currency(12345678),"₹1,23,456.78");
+console.log("PASS URL filters, exact INR price conversion, invalid inputs, and actual sale price");

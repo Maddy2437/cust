@@ -1,5 +1,5 @@
 # cust
-Customer storefront development shell for a single clothing merchant. React, strict TypeScript, Vite, Tailwind, React Router, Lucide and Supabase. The cust repository owns the shared database. Customer shopping workflows remain out of scope; Day 3 catalog administration is implemented with real staff acceptance pending.
+Customer storefront for a single clothing merchant. React, strict TypeScript, Vite, Tailwind, React Router, Lucide and Supabase. The cust repository owns the shared database. Day 4 storefront and product discovery are implemented. Bag, wishlist and checkout are not active; production acceptance depends on approved store identity and catalogue.
 
 ## Development
 Use Node 24. Run `npm ci` then `npm run dev -- --port 5173`. Run `npm run lint`, `npm run typecheck` and `npm run build` before release. Format source with `npm run format`.
@@ -15,3 +15,4 @@ Use Node 24. Run `npm ci` then `npm run dev -- --port 5173`. Run `npm run lint`,
 - [Supabase](supabase/README.md)
 - [Day 2 report](docs/DAY_2_REPORT.md)
 - [Day 3 report](docs/DAY_3_REPORT.md)
+- [Day 4 report](docs/DAY_4_REPORT.md)

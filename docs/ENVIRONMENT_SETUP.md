@@ -8,3 +8,17 @@ Hosted Auth requires verified email. Anonymous sign-in and TOTP are enabled. Rev
 Import Maddy2437/cust separately through Vercel GitHub integration. Use repository root, main production branch, Vite, npm ci, npm run build and dist. Configure the two public variables separately in each project. Keep previews on test data. SPA fallback lives in vercel.json. Confirm direct route refresh before release. No deployment is required for local checks.
 
 First administrator email marker: `[ADMIN_EMAIL_PLACEHOLDER]`. This is documentation only. See [provisioning](SECURITY.md). No browser environment variable controls membership.
+
+
+## Day 4 storefront display configuration
+All of these variables are optional PUBLIC text. Do not put secrets or private business information in them.
+| Variable | Usage |
+|---|---|
+| VITE_STORE_NAME | Fallback replaceable brand name (Storefront by default) |
+| VITE_STORE_SUPPORT_EMAIL | Contact fallback |
+| VITE_STORE_SHIPPING_NOTICE | Shipping copy fallback |
+| VITE_STORE_RETURNS_NOTICE | Owner-approved return/refund copy |
+| VITE_STORE_ANNOUNCEMENT | Optional announcement bar, hidden when empty |
+| VITE_STORE_PROMOTION_TITLE / VITE_STORE_PROMOTION_COPY | Optional promotional banner copy; default neutral browsing invitation |
+
+The existing public string store_settings keys store_name/support_email/shipping_notice take precedence over corresponding environment fallback values. No fake offers or contact links. Configure policy content and confirm verified production Vercel domain before live Auth redirects. Current Vercel integration returned no matching connected projects. The Supabase project is Free; leaked password protection requires Pro or above. No subscription or auth setting changes were made.
