@@ -8,7 +8,22 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql as $$select current_setting('test.uid',true)::uuid$$;
 create function auth.jwt() returns jsonb language sql as $$select current_setting('test.jwt',true)::jsonb$$;
 insert into auth.users values ('${a}'),('${b}');`);
-await db.exec(fs.readFileSync(process.argv[2], "utf8"));
+await db.exec(`create schema storage; grant usage on schema storage to anon,authenticated;
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(bucket_id text,name text);alter table storage.objects enable row level security;grant all on storage.objects to anon,authenticated;`);
+for (const f of process.argv.slice(2))
+  await db.exec(fs.readFileSync(f, "utf8"));
+await assert.rejects(
+  db.exec("insert into inventory(variant_id) values(gen_random_uuid())"),
+  { code: "23503" },
+);
+await assert.rejects(
+  db.exec(
+    "insert into inventory(variant_id,on_hand) values(gen_random_uuid(),-1)",
+  ),
+  { code: "23514" },
+);
+
 await db.exec(`insert into private.admin_memberships(user_id,active) values('${b}',true);
 insert into profiles(user_id,display_name) values ('${a}','a'),('${b}','b');
 insert into categories(slug,name,active) values('a','a',true),('b','b',false);
@@ -30,10 +45,24 @@ await db.exec(
 );
 await count("orders", 1);
 await count("profiles", 1);
+for (const sql of [
+  "insert into storage.objects values ('product-images','test/file.png')",
+  "insert into private.admin_memberships(user_id,active) values(auth.uid(),true)",
+  "update orders set total_paise=0",
+  "update inventory set on_hand=12",
+  "select public.adjust_stock(gen_random_uuid(),1,'test',gen_random_uuid())",
+])
+  await assert.rejects(db.exec(sql), (e) =>
+    ["42501", "P0001"].includes(e.code),
+  );
+assert.equal((await db.query("select user_id from orders")).rows[0].user_id, a);
+await db.exec(`set test.uid='${b}'`);
+assert.equal((await db.query("select user_id from orders")).rows[0].user_id, b);
+
 await assert.rejects(db.exec("update payments set status='captured'"), {
   code: "42501",
 });
-await assert.rejects(db.exec(`insert into carts(user_id) values('${b}')`), {
+await assert.rejects(db.exec(`insert into carts(user_id) values('${a}')`), {
   code: "42501",
 });
 await db.exec(
@@ -42,6 +71,10 @@ await db.exec(
 await count("orders", 1);
 await db.exec(`set test.jwt='{"aal":"aal2","is_anonymous":false}'`);
 await count("orders", 2);
+await db.exec(
+  "update orders set status='processing';insert into storage.objects values ('product-images','test/file.png')",
+);
+await count("order_status_history", 2);
 await count("products", 2);
 await db.exec(
   "reset role;update private.admin_memberships set active=false;set role authenticated",

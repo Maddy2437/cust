@@ -13,3 +13,4 @@ Use Node 24. Run `npm ci` then `npm run dev -- --port 5173`. Run `npm run lint`,
 - [Environment Setup](docs/ENVIRONMENT_SETUP.md)
 - [Day 1 Report](docs/DAY_1_REPORT.md)
 - [Supabase](supabase/README.md)
+- [Day 2 report](docs/DAY_2_REPORT.md)
