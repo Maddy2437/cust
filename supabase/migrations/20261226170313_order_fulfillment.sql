@@ -104,7 +104,9 @@ end $$;
 -- and backslashes. No server fetch or courier integration.
 create function private.valid_tracking_url(v text) returns boolean language sql immutable set search_path='' as $$
  select v is null or (char_length(v)<=2048 and v !~ '[[:space:][:cntrl:]]' and strpos(v,chr(92))=0 and
- v ~* '^https://([a-z0-9]([a-z0-9-]*[a-z0-9])?[.])+[a-z0-9]([a-z0-9-]*[a-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$')
+ v ~* '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]([a-z0-9-]{0,61}[a-z0-9])?(:[0-9]{1,5})?([/?#][^[:space:]]*)?$'
+ and char_length(substring(v from '(?i)^https://([^:/?#]+)'))<=253
+ and coalesce(substring(v from '(?i)^https://[^:/?#]+:([0-9]{1,5})(?:[/?#]|$)')::integer,443) between 1 and 65535)
 $$;
 alter table public.shipments add constraint fulfillment_tracking_url_check check(private.valid_tracking_url(tracking_url));
 -- CHECK execution may require EXECUTE on a function for a trusted backend
@@ -258,12 +260,21 @@ begin
   or p_limit not between 1 and 50 or p_offset is null or p_offset not between 0 and 100000 then
    raise exception 'FULFILLMENT_FILTER_INVALID' using errcode='22023';
  end if;
- if exists(select 1 from jsonb_object_keys(p_filters) k where k not in ('search','from','to','method','payment','status','delivery','sort','attention')) then
+ if exists(select 1 from jsonb_each(p_filters) j where j.key not in ('search','from','to','method','payment','status','delivery','sort','attention')
+  or (j.key='attention' and jsonb_typeof(j.value) not in ('boolean','null'))
+  or (j.key<>'attention' and jsonb_typeof(j.value) not in ('string','null'))) then
    raise exception 'FULFILLMENT_FILTER_INVALID' using errcode='22023';end if;
  q:=lower(btrim(coalesce(p_filters->>'search','')));m:=nullif(p_filters->>'method','');ps:=nullif(p_filters->>'payment','');
  os:=nullif(p_filters->>'status','');ds:=nullif(p_filters->>'delivery','');sort:=coalesce(p_filters->>'sort','newest');
  attention:=coalesce((p_filters->>'attention')::boolean,false);
- from_date:=nullif(p_filters->>'from','')::date;to_date:=nullif(p_filters->>'to','')::date;
+ if coalesce(p_filters->>'from','') !~ '^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$'
+ or coalesce(p_filters->>'to','') !~ '^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$' then
+   raise exception 'FULFILLMENT_FILTER_INVALID' using errcode='22023';end if;
+ begin
+   from_date:=nullif(p_filters->>'from','')::date;to_date:=nullif(p_filters->>'to','')::date;
+ exception when datetime_field_overflow or invalid_datetime_format then
+   raise exception 'FULFILLMENT_FILTER_INVALID' using errcode='22023';
+ end;
  if char_length(q)>120 or (from_date is not null and to_date is not null and from_date>to_date)
  or (m is not null and m not in ('online','cod','legacy'))
  or (ps is not null and ps not in ('pending','processing','paid','failed','cancelled','refunded','review_required'))
@@ -373,7 +384,7 @@ revoke all on function private.immutable_fulfillment_history(),private.fulfillme
  from public,anon,authenticated;
 revoke all on function private.admin_order_metrics(),private.admin_orders(jsonb,int,int),private.admin_order_detail(uuid),
  private.fulfillment_update(uuid,uuid,int,timestamptz,text,jsonb),public.admin_order_metrics(),public.admin_orders(jsonb,int,int),public.admin_order_detail(uuid),
- public.admin_fulfillment_update(uuid,uuid,int,timestamptz,text,jsonb) from public,anon,authenticated;
+ public.admin_fulfillment_update(uuid,uuid,int,timestamptz,text,jsonb) from public,anon,authenticated,service_role;
 grant execute on function private.admin_order_metrics(),private.admin_orders(jsonb,int,int),private.admin_order_detail(uuid),
  private.fulfillment_update(uuid,uuid,int,timestamptz,text,jsonb),public.admin_order_metrics(),public.admin_orders(jsonb,int,int),public.admin_order_detail(uuid),
  public.admin_fulfillment_update(uuid,uuid,int,timestamptz,text,jsonb) to authenticated;

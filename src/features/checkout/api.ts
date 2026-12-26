@@ -75,6 +75,7 @@ export function safeTrackingURL(raw: string | null | undefined): string | null {
   if (
     !raw ||
     raw.length > 2048 ||
+    !/^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?(?::[0-9]{1,5})?(?:[/?#].*)?$/i.test(raw) ||
     /[\s\\]/.test(raw) ||
     Array.from(raw).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
   )
@@ -84,6 +85,8 @@ export function safeTrackingURL(raw: string | null | undefined): string | null {
     return u.protocol === "https:" &&
       !u.username &&
       !u.password &&
+      u.hostname.length <= 253 &&
+      u.port !== "0" &&
       u.hostname.includes(".")
       ? u.href
       : null;

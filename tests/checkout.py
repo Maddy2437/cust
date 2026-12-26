@@ -138,7 +138,8 @@ try:
   g.reload();expect(g.get_by_role('heading',name='Delivery tracking')).to_be_visible();text(g,'LOCAL-AWB-123').wait_for()
   expect(g.get_by_role('link',name='Open courier tracking')).to_have_attribute('href','https://courier.example.test/track/fixture')
   expect(g.locator('.order-timeline li').last).to_contain_text('In transit')
-  tracked['shipment']['tracking_url']='javascript:alert(1)';g.reload();text(g,'LOCAL-AWB-123').wait_for();assert g.get_by_role('link',name='Open courier tracking').count()==0
+  for invalid in ('javascript:alert(1)','https:example.test','https:///courier.example.test','https://courier.example.test:65536','https://courier.example.test:0','https://999.999.999.999'):
+   tracked['shipment']['tracking_url']=invalid;g.reload();text(g,'LOCAL-AWB-123').wait_for();assert g.get_by_role('link',name='Open courier tracking').count()==0
   for w in (320,390,768,1024,1440):
    g.set_viewport_size({'width':w,'height':844});assert g.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
   g.goto(origin+'/orders');g.get_by_role('link',name='View order').wait_for();text(g,'Delivery: In transit').wait_for()

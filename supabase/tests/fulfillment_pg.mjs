@@ -63,11 +63,38 @@ try {
  await call(svc,"begin_gateway",[b,false,pendingWithAttempt.order_number,"test"]);
  // Disable fixtures before applying migration. These are existing paid/allocated orders.
  await root.query("delete from store_settings where setting_key='payment_configuration'");
+ // Snapshot all existing application function definitions and RLS policy definitions.
+ const appFunctions=()=>sql(root,`select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as name,
+ pg_get_functiondef(p.oid) as definition, p.proacl::text as acl
+ from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+ where n.nspname in ('public','private') and p.prokind='f' order by 1`);
+ const policies=()=>sql(root,`select schemaname,tablename,policyname,cmd,roles,qual,with_check from pg_policies
+ where schemaname in ('public','private','storage') order by 1,2,3`);
+ const oldFunctions=await appFunctions(),oldPolicies=await policies();
  const pre=await sql(root,"select id,contact,shipping_address,subtotal_paise,total_paise,status from orders order by id");
  const originalLedger=await sql(root,"select count(*)::int n from order_status_history");
  const payBefore=await sql(root,"select id,status,amount_paise from payments order by id");
  const stockBefore=await sql(root,"select on_hand,reserved from inventory where variant_id=$1",[variant]);
+ // Model actual hosted public function default grants at Day 8 deployment.
+ await root.query("alter default privileges in schema public grant execute on functions to anon,authenticated,service_role");
  await root.query(fs.readFileSync(migrations.at(-1),"utf8"));
+ const currentFunctions=new Map((await appFunctions()).map(x=>[x.name,x]));
+ const changes=oldFunctions.filter(x=>JSON.stringify(x)!==JSON.stringify(currentFunctions.get(x.name))).map(x=>x.name);
+ ok(JSON.stringify(changes)===JSON.stringify(['private.customer_order(p_number text)','private.customer_orders(p_limit integer, p_offset integer)','public.store_overview()']),"only three legacy functions changed");
+ ok(JSON.stringify(oldPolicies.filter(x=>!['staff_progress','staff_ship','staff_track'].includes(x.policyname)))===JSON.stringify(await policies()),"only three obsolete write policies removed");
+ const acl=await sql(root,`select n.nspname||'.'||p.proname as name,p.prosecdef as definer,p.proconfig as config,
+ has_function_privilege('anon',p.oid,'execute') as anon,has_function_privilege('authenticated',p.oid,'execute') as authenticated,
+ has_function_privilege('service_role',p.oid,'execute') as service
+ from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+ where (n.nspname='public' and p.proname in ('admin_order_metrics','admin_orders','admin_order_detail','admin_fulfillment_update'))
+ or (n.nspname='private' and p.proname in ('admin_order_metrics','admin_orders','admin_order_detail','fulfillment_update'))`);
+ ok(acl.length===8&&acl.every(x=>!x.anon&&x.authenticated&&!x.service),"explicit ACLs override hosted defaults");
+ ok(acl.every(x=>x.config.includes('search_path=""')&&x.definer===x.name.startsWith('private.')),"all new entrypoints use fixed empty paths and only private definers");
+ const ledgerACL=await sql(root,`select relrowsecurity as rls, (select count(*) from pg_policy where polrelid=c.oid)::int as policies,
+ not exists(select 1 from unnest(array['anon','authenticated','service_role']) r
+ where has_table_privilege(r,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')) as denied
+ from pg_class c where c.oid='private.fulfillment_events'::regclass`);
+ ok(ledgerACL[0].rls&&ledgerACL[0].policies===0&&ledgerACL[0].denied,"private event default deny for all API roles");
  ok(JSON.stringify(pre)===JSON.stringify(await sql(root,"select id,contact,shipping_address,subtotal_paise,total_paise,status from orders order by id")),"migration no business changes");
  ok(originalLedger[0].n===(await sql(root,"select count(*)::int n from order_status_history"))[0].n,"history preserved");
  ok(JSON.stringify(payBefore)===JSON.stringify(await sql(root,"select id,status,amount_paise from payments order by id")),"payment rows unchanged");
@@ -90,6 +117,9 @@ try {
  await deny(()=>call(cs,"admin_orders",[{sort:"invalid"},20,0]),/FULFILLMENT_FILTER_INVALID/);
  await deny(()=>call(cs,"admin_orders",[{},51,0]),/FULFILLMENT_FILTER_INVALID/);
  await deny(()=>call(cs,"admin_orders",[{from:"2026-02-01",to:"2026-01-01"},20,0]),/FULFILLMENT_FILTER_INVALID/);
+ for(const filters of [{attention:"yes"},{search:123},{status:["confirmed"]},{from:"infinity"},{from:"tomorrow"},{from:"2026-02-31"},{to:"2026-01-99"}])
+  await deny(()=>call(cs,"admin_orders",[filters,20,0]),/FULFILLMENT_FILTER_INVALID/);
+ await deny(()=>call(svc,"admin_order_metrics"),/permission denied/);
  ok(await detail(cs,uid())===null,"unknown order no detail");
  await deny(()=>call(visitor,"admin_order_metrics"),/permission denied/);
  for(const c of [ca,cg,cg2]){
@@ -111,6 +141,10 @@ try {
  await deny(()=>cs.query("update shipments set status='delivered'"),/permission denied/);
  await deny(()=>cs.query("update payments set status='captured'"),/permission denied/);
  await deny(()=>cs.query("select * from private.fulfillment_events"),/permission denied/);
+ for(const c of [visitor,ca,cg,cs,svc]){
+  await deny(()=>c.query("update private.fulfillment_events set version=99"),/permission denied/);
+  await deny(()=>c.query("delete from private.fulfillment_events"),/permission denied/);
+ }
  const req=request(d,"process");
  await cs.query("begin");const first=await update(cs,req);ok(first.status==="processing"&&first.version===1,"processing committed logically");
  // Same actor in independent connection: exact replay waits then returns same result.
@@ -129,11 +163,12 @@ try {
  await cs.query("commit");ok((await other).e?.message==="FULFILLMENT_STALE","conflicting staff request rejected");
  d=await detail(cs,online.id);ok(d.shipment.status==="ready"&&d.audit.length===2,"pack creates exactly one ready shipment");
  await deny(()=>step(online.id,"dispatch",{courier:"",awb:"",dispatch_date:today}),/FULFILLMENT_TRACKING_REQUIRED/);
- for(const url of ["javascript:alert(1)","http://courier.example.test","https://u:p@courier.example.test/track","https://courier.example.test\\evil","https://courier.example.test/ bad"])await deny(()=>step(online.id,"details",{tracking_url:url}),/FULFILLMENT_INVALID/);
+ for(const url of ["javascript:alert(1)","http://courier.example.test","https://u:p@courier.example.test/track","https://courier.example.test\\evil","https://courier.example.test/ bad","https:example.test","https:///courier.example.test","https://courier.example.test:65536","https://courier.example.test:0","https://999.999.999.999","https://"+ "x".repeat(64)+".example.test"])await deny(()=>step(online.id,"details",{tracking_url:url}),/FULFILLMENT_INVALID/);
  await deny(()=>step(online.id,"details",{courier:"x".repeat(101)}),/FULFILLMENT_INVALID/);
  await deny(()=>step(online.id,"dispatch",{courier:"Fixture courier",awb:"LOCAL-AWB",dispatch_date:"2999-01-01"}),/FULFILLMENT_INVALID/);
  await deny(()=>step(online.id,"dispatch",{courier:"Fixture courier",awb:"LOCAL-AWB",dispatch_date:today,estimated_delivery_date:"2000-01-01"}),/FULFILLMENT_INVALID/);
  await deny(()=>step(online.id,"details",{status:"delivered"}),/FULFILLMENT_INVALID/);
+ ok((await sql(root,"select private.valid_tracking_url('https://courier.example.test:65535/track') as valid"))[0].valid,"valid explicit HTTPS port");
  const tracking={courier:"Fixture courier",awb:"LOCAL-AWB",tracking_url:"https://courier.example.test/track?code=fixture",estimated_delivery_date:today,note:"Ready to send"};
  ok((await step(online.id,"details",tracking)).delivery_status==="ready","save tracking without dispatch");
  ok((await step(online.id,"dispatch",{dispatch_date:today})).delivery_status==="dispatched","dispatch transaction");
