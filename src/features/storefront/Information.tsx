@@ -2,30 +2,6 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { Empty, Crumbs } from "./components";
 import type { Settings } from "./api";
-export function EntryPage({ kind }: { kind: "bag" | "wishlist" }) {
-  return (
-    <div className="page-shell entry-page">
-      <Crumbs
-        items={[{ label: kind === "bag" ? "Shopping bag" : "Wishlist" }]}
-      />
-      <div className="page-heading">
-        <h1>{kind === "bag" ? "Your shopping bag" : "Your wishlist"}</h1>
-      </div>
-      <Empty
-        title={
-          kind === "bag" ? "Shopping bag coming soon" : "Wishlist coming soon"
-        }
-        action={
-          <Link className="primary-button" to="/shop">
-            Continue exploring <ArrowRight size={17} />
-          </Link>
-        }
-      >
-        You can browse the collection while we prepare this feature.
-      </Empty>
-    </div>
-  );
-}
 export function NotFound() {
   return (
     <div className="page-shell entry-page">

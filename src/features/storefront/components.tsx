@@ -4,6 +4,7 @@ import { ArrowRight, ImageOff, PackageOpen } from "lucide-react";
 import type { CatalogCard } from "./api";
 import { imageUrls, invalidateImage } from "./api";
 import { currency } from "./filters";
+import { WishlistButton } from "@/features/shopping/WishlistButton";
 import { useResource, type Resource } from "./resource";
 
 export function Empty({
@@ -155,6 +156,7 @@ export function ProductGrid({ items }: { items: CatalogCard[] }) {
               aria-label={`View ${p.name}`}
               to={`/products/${p.slug}`}
             />
+            <WishlistButton productId={p.product_id} compact />
           </div>
           <div className="product-card-copy">
             <small>{p.category_name}</small>

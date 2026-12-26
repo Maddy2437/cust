@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-// Invoke only at explicit guest checkout. Never silently replace a signed-in identity.
+// Invoke only at explicit shopping actions. Never silently replace a signed-in identity.
 export async function guestSession(captchaToken?: string) {
   if (!supabase) throw Error("Store unavailable");
   const { data, error } = await supabase.auth.getSession();

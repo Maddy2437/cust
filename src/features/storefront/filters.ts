@@ -58,7 +58,7 @@ export function filterParams(f: Filters) {
   }
   return p;
 }
-export function currency(paise: number) {
+export function currency(paise: number | bigint) {
   const n = BigInt(paise);
   const whole = new Intl.NumberFormat("en-IN", {
     style: "currency",

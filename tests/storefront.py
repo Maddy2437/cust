@@ -127,10 +127,8 @@ try:
   for _ in range(3):page.get_by_role('button',name='Increase quantity').click()
   assert page.get_by_role('button',name='Increase quantity').is_disabled()
   assert page.locator('output').inner_text()=='4'
-  page.get_by_role('button',name='Add to bag').click()
-  page.get_by_text('Nothing has been added.',exact=False).wait_for()
-  page.get_by_role('button',name='Wishlist',exact=True).click()
-  page.get_by_text('Nothing has been saved.',exact=False).wait_for()
+  assert page.get_by_role('button',name='Add to bag').is_enabled()
+  assert page.get_by_role('button',name='Save to wishlist',exact=True).first.get_attribute('aria-pressed')=='false'
   for width in [1024,768,390,320]:
    page.set_viewport_size({'width':width,'height':850})
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
@@ -163,7 +161,7 @@ try:
   other.wait_for_function("document.querySelector('.gallery-main img')?.naturalWidth>0")
   other.close()
   assert not errors,errors
-  print('PASS simulated storefront: dynamic categories/featured, combined filters, both sorts, pagination, URL persistence, gallery, variant price/stock, quantity cap, unavailable/invalid routes, drawer/validation, retry, empty state, sold-out product, missing image recovery, no cart writes, mobile sizes')
+  print('PASS simulated storefront: dynamic categories/featured, combined filters, both sorts, pagination, URL persistence, gallery, variant price/stock, quantity cap, unavailable/invalid routes, drawer/validation, retry, empty state, sold-out product, missing image recovery, read-only browsing, shopping entry controls, mobile sizes')
   print('Batched signed URL requests:',len(sign_calls),'largest batch:',max(map(len,sign_calls)))
   browser.close()
 finally:server.terminate();server.wait()

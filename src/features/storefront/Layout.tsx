@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import { type Settings } from "./api";
+import { useShopping } from "@/features/shopping/context";
 const navLinks = [
   { to: "/", label: "Home" },
   { to: "/shop", label: "Shop" },
@@ -32,6 +33,9 @@ export function Header({
   session: Session | null | undefined;
 }) {
   const [mobile, setMobile] = useState(false);
+  const shopping = useShopping();
+  const count = shopping.state.cart.reduce((n, x) => n + x.quantity, 0);
+  const saved = shopping.state.wishlist.length;
   const current = useLocation();
   const activeMenu = mobile;
   return (
@@ -83,13 +87,31 @@ export function Header({
           </Link>
           <Link
             className="icon-link wishlist-nav"
-            aria-label="Wishlist"
+            aria-label={
+              saved ? "Wishlist, " + saved + " saved styles" : "Wishlist"
+            }
             to="/wishlist"
           >
             <Heart size={21} />
+            {saved > 0 && (
+              <span className="shopping-count" aria-hidden>
+                {saved}
+              </span>
+            )}
           </Link>
-          <Link className="icon-link" aria-label="Shopping bag" to="/bag">
+          <Link
+            className="icon-link"
+            aria-label={
+              count ? "Shopping bag, " + count + " items" : "Shopping bag"
+            }
+            to="/bag"
+          >
             <ShoppingBag size={21} />
+            {count > 0 && (
+              <span className="shopping-count" aria-hidden>
+                {count}
+              </span>
+            )}
           </Link>
         </div>
       </div>
@@ -175,13 +197,43 @@ export function Layout({
   session: Session | null | undefined;
 }) {
   const location = useLocation();
+  const shopping = useShopping();
   return (
     <>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
       <Header key={location.pathname} settings={settings} session={session} />
-      <main id="main-content">{children}</main>
+      <main id="main-content">
+        {shopping.error &&
+          location.pathname !== "/bag" &&
+          location.pathname !== "/wishlist" &&
+          !location.pathname.startsWith("/products/") && (
+            <div className="shopping-feedback" role="alert">
+              {shopping.error}{" "}
+              <button
+                className="text-button"
+                onClick={() => void shopping.refresh()}
+              >
+                Retry shopping state
+              </button>
+            </div>
+          )}
+        {shopping.mergeError &&
+          location.pathname !== "/bag" &&
+          location.pathname !== "/wishlist" && (
+            <div className="shopping-feedback" role="alert">
+              Your guest shopping state has not been merged.{" "}
+              <Link to="/bag">Review and retry</Link>
+            </div>
+          )}
+        {shopping.notice && (
+          <div className="shopping-feedback" role="status">
+            {shopping.notice} <Link to="/bag">View bag</Link>
+          </div>
+        )}
+        {children}
+      </main>
       <Footer settings={settings} />
     </>
   );

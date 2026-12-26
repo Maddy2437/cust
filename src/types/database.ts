@@ -62,6 +62,7 @@ export type Database = {
       };
       cart_items: {
         Row: {
+          added_price_paise: number | null;
           cart_id: string;
           created_at: string;
           id: string;
@@ -71,6 +72,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          added_price_paise?: number | null;
           cart_id: string;
           created_at?: string;
           id?: string;
@@ -79,6 +81,7 @@ export type Database = {
           variant_id: string;
         };
         Update: {
+          added_price_paise?: number | null;
           cart_id?: string;
           created_at?: string;
           id?: string;
@@ -1061,6 +1064,18 @@ export type Database = {
         Returns: undefined;
       };
       admin_access: { Args: Record<PropertyKey, never>; Returns: boolean };
+      claim_guest_transfer: { Args: { p_token: string }; Returns: Json };
+      prepare_guest_transfer: { Args: { p_email: string }; Returns: string };
+      shopping_change: {
+        Args: {
+          p_action: string;
+          p_product?: string;
+          p_quantity?: number;
+          p_variant?: string;
+        };
+        Returns: undefined;
+      };
+      shopping_state: { Args: Record<PropertyKey, never>; Returns: Json };
       store_overview: {
         Args: Record<PropertyKey, never>;
         Returns: {

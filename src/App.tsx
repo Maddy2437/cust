@@ -4,15 +4,18 @@ import { Layout } from "@/features/storefront/Layout";
 import { Home, CategoriesPage } from "@/features/storefront/Home";
 import { Shop } from "@/features/storefront/Shop";
 import { ProductPage } from "@/features/storefront/Product";
-import {
-  EntryPage,
-  Information,
-  NotFound,
-} from "@/features/storefront/Information";
+import { Information, NotFound } from "@/features/storefront/Information";
 import { defaultSettings, settings } from "@/features/storefront/api";
 import { useResource } from "@/features/storefront/resource";
 import { supabase as db } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
+import { ShoppingProvider } from "@/features/shopping/Provider";
+import {
+  CartPage,
+  WishlistPage,
+  CheckoutPlaceholder,
+} from "@/features/shopping/Pages";
+import { clearTransfer, prepareTransfer } from "@/features/shopping/api";
 const titles = {
   login: "Welcome back",
   register: "Create account",
@@ -33,6 +36,16 @@ function Form({ mode }: { mode: Mode }) {
     set("");
     try {
       const api = db.auth;
+      if (mode === "login" || mode === "register") {
+        try {
+          await prepareTransfer(email);
+        } catch {
+          set(
+            "We could not preserve your guest shopping state. Retry before signing in.",
+          );
+          return;
+        }
+      }
       const result =
         mode === "register"
           ? await api.signUp({
@@ -153,80 +166,84 @@ export default function App() {
     );
   }
   return (
-    <Layout settings={config} session={session}>
-      <Routes>
-        <Route path="/" element={<Home settings={config} />} />
-        <Route path="/shop" element={<Shop />} />
-        <Route path="/categories" element={<CategoriesPage />} />
-        <Route
-          path="/products/:slug"
-          element={<ProductPage settings={config} />}
-        />
-        <Route path="/wishlist" element={<EntryPage kind="wishlist" />} />
-        <Route path="/bag" element={<EntryPage kind="bag" />} />
-        <Route
-          path="/information/:topic"
-          element={<Information settings={config} />}
-        />
-        {(["login", "register", "forgot"] as const).map((mode) => (
+    <ShoppingProvider session={session}>
+      <Layout settings={config} session={session}>
+        <Routes>
+          <Route path="/" element={<Home settings={config} />} />
+          <Route path="/shop" element={<Shop />} />
+          <Route path="/categories" element={<CategoriesPage />} />
           <Route
-            key={mode}
-            path={"/" + mode}
+            path="/products/:slug"
+            element={<ProductPage settings={config} />}
+          />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/bag" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPlaceholder />} />
+          <Route
+            path="/information/:topic"
+            element={<Information settings={config} />}
+          />
+          {(["login", "register", "forgot"] as const).map((mode) => (
+            <Route
+              key={mode}
+              path={"/" + mode}
+              element={auth(
+                member ? (
+                  <Navigate replace to="/account" />
+                ) : (
+                  <Form key={mode} mode={mode} />
+                ),
+              )}
+            />
+          ))}
+          <Route
+            path="/reset"
             element={auth(
               member ? (
-                <Navigate replace to="/account" />
+                <Form mode="reset" />
               ) : (
-                <Form key={mode} mode={mode} />
+                <>
+                  <p>
+                    This link is unavailable or expired. Open the email in the
+                    browser that requested it.
+                  </p>
+                  <Link to="/forgot">Request another link</Link>
+                </>
               ),
             )}
           />
-        ))}
-        <Route
-          path="/reset"
-          element={auth(
-            member ? (
-              <Form mode="reset" />
-            ) : (
-              <>
-                <p>
-                  This link is unavailable or expired. Open the email in the
-                  browser that requested it.
-                </p>
-                <Link to="/forgot">Request another link</Link>
-              </>
-            ),
-          )}
-        />
-        <Route
-          path="/account"
-          element={auth(
-            member ? (
-              <>
-                <h1>Your account</h1>
-                <p>{session.user.email}</p>
-                <Link to="/reset">Change password</Link>
-                <button
-                  className="primary-button"
-                  onClick={async () => {
-                    try {
-                      if ((await db?.auth.signOut({ scope: "local" }))?.error)
+          <Route
+            path="/account"
+            element={auth(
+              member ? (
+                <>
+                  <h1>Your account</h1>
+                  <p>{session.user.email}</p>
+                  <Link to="/reset">Change password</Link>
+                  <button
+                    className="primary-button"
+                    onClick={async () => {
+                      try {
+                        if ((await db?.auth.signOut({ scope: "local" }))?.error)
+                          set("Sign out failed. Retry.");
+                        else clearTransfer();
+                      } catch {
                         set("Sign out failed. Retry.");
-                    } catch {
-                      set("Sign out failed. Retry.");
-                    }
-                  }}
-                >
-                  Sign out
-                </button>
-                <p role="alert">{error}</p>
-              </>
-            ) : (
-              <Navigate replace to="/login" />
-            ),
-          )}
-        />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </Layout>
+                      }
+                    }}
+                  >
+                    Sign out
+                  </button>
+                  <p role="alert">{error}</p>
+                </>
+              ) : (
+                <Navigate replace to="/login" />
+              ),
+            )}
+          />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Layout>
+    </ShoppingProvider>
   );
 }

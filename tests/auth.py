@@ -22,6 +22,7 @@ def respond(route):
  elif path=='admin_access':data=False
  elif path in ('signup','user'):data=user
  elif path in ('recover','logout'):data={}
+ elif path=='shopping_state':data={'cart':[],'wishlist':[]}
  elif path=='store_settings':data=[]
  else:route.abort();return
  route.fulfill(status=status,json=data,headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, PUT, OPTIONS'})

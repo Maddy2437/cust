@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ShoppingBag, Heart, Minus, Plus, ArrowRight } from "lucide-react";
+import {
+  Link,
+  useParams,
+  useSearchParams,
+  useNavigate,
+} from "react-router-dom";
+import { ShoppingBag, Minus, Plus, ArrowRight } from "lucide-react";
 import {
   catalog,
   productDetail,
@@ -10,6 +15,8 @@ import {
 } from "./api";
 import { effectivePrice } from "./filters";
 import { useResource } from "./resource";
+import { useShopping } from "@/features/shopping/context";
+import { WishlistButton } from "@/features/shopping/WishlistButton";
 import {
   Crumbs,
   Empty,
@@ -72,13 +79,24 @@ function Gallery({
     </div>
   );
 }
-function Selector({ variants }: { variants: Variant[] }) {
+function Selector({
+  variants,
+  productId,
+}: {
+  variants: Variant[];
+  productId: string;
+}) {
+  const shopping = useShopping();
+  const [search] = useSearchParams();
+  const navigate = useNavigate();
+  const move =
+    search.get("from") === "wishlist" &&
+    shopping.state.wishlist.some((x) => x.productId === productId);
   const available = variants.filter((v) => v.quantity_limit > 0);
   const [selected, setSelected] = useState<string>(
     available[0]?.variant_id ?? variants[0]?.variant_id ?? "",
   );
   const [quantity, setQuantity] = useState(1);
-  const [notice, setNotice] = useState("");
   const v =
     variants.find((v) => v.variant_id === selected) ??
     available[0] ??
@@ -91,7 +109,6 @@ function Selector({ variants }: { variants: Variant[] }) {
     if (next && next.quantity_limit > 0) {
       setSelected(next.variant_id);
       setQuantity(1);
-      setNotice("");
     }
   }
   return (
@@ -189,30 +206,38 @@ function Selector({ variants }: { variants: Variant[] }) {
         <button
           className="primary-button"
           type="button"
-          disabled={!cap}
-          onClick={() =>
-            setNotice(
-              "Shopping bag functionality will be available in the next release. Nothing has been added.",
-            )
+          disabled={
+            !cap || shopping.loading || shopping.busy || Boolean(shopping.error)
           }
-        >
-          <ShoppingBag size={19} /> Add to bag
-        </button>
-        <button
-          className="outline-button"
-          type="button"
-          onClick={() =>
-            setNotice(
-              "Wishlist functionality will be available in the next release. Nothing has been saved.",
+          onClick={async () => {
+            if (
+              v &&
+              (await shopping.change({
+                action: move ? "wish_move" : "add",
+                productId,
+                variantId: v.variant_id,
+                quantity: qty,
+              })) &&
+              move
             )
-          }
+              navigate("/bag");
+          }}
         >
-          <Heart size={19} /> Wishlist
+          <ShoppingBag size={19} />{" "}
+          {shopping.busy ? "Updating…" : move ? "Move to bag" : "Add to bag"}
         </button>
+        <WishlistButton productId={productId} />
       </div>
-      {notice && (
-        <p role="status" className="entry-notice">
-          {notice}
+      {shopping.error && (
+        <LoadError
+          text={shopping.error}
+          retry={() => void shopping.refresh()}
+        />
+      )}
+      {move && (
+        <p className="entry-notice">
+          Select a size and colour. This style will be removed from your
+          wishlist only after it is added to the bag.
         </p>
       )}
       {v && <small className="sku">SKU: {v.sku}</small>}
@@ -262,7 +287,11 @@ function Details({
             {p.categories.name}
           </Link>
           <h1>{p.name}</h1>
-          <Selector key={p.id + JSON.stringify(variants)} variants={variants} />
+          <Selector
+            key={p.id + JSON.stringify(variants)}
+            variants={variants}
+            productId={p.id}
+          />
           <div className="product-description">
             <h2>Product details</h2>
             <p>{p.description}</p>
