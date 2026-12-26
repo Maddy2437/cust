@@ -1943,3 +1943,26 @@ img {
     max-width: 100%;
   }
 }
+
+/* Day 7: payment selection and order actions, matching existing checkout. */
+.payment-methods {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.payment-methods .address-choice p {
+  font-size: 13px;
+  color: #74695c;
+  margin: 4px 0 0;
+}
+.payment-methods .address-choice:has(input:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
+.checkout-payment-action {
+  margin: 16px 0;
+}
+.checkout-payment-action .primary-button {
+  width: 100%;
+}

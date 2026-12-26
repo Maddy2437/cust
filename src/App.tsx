@@ -185,10 +185,13 @@ export default function App() {
             path="/addresses"
             element={<AddressesPage session={session} />}
           />
-          <Route path="/orders" element={<OrdersPage session={session} />} />
+          <Route
+            path="/orders"
+            element={<OrdersPage session={session} storeName={config.brand} />}
+          />
           <Route
             path="/orders/:number"
-            element={<OrdersPage session={session} />}
+            element={<OrdersPage session={session} storeName={config.brand} />}
           />
           <Route
             path="/information/:topic"

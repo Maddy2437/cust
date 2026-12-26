@@ -29,7 +29,11 @@ export type Line = {
   tax_paise: string | null;
   added_price_paise?: string | null;
 };
+export type PaymentMethod = "online" | "cod";
 export type Quote = {
+  payment_method: PaymentMethod;
+  payment_mode?: "test" | "live" | null;
+  payment_fee_paise: string | null;
   ready: boolean;
   address: Delivery;
   lines: Line[];
@@ -48,6 +52,10 @@ export type Receipt = {
 };
 export type Order = Receipt & { created_at: string; payment_status: string };
 export type Detail = Order & {
+  payment_method?: PaymentMethod | null;
+  payment_mode?: "test" | "live" | null;
+  payment_fee_paise?: string;
+  can_pay?: boolean;
   address: Delivery;
   subtotal_paise: string;
   shipping_paise: string;
@@ -108,6 +116,12 @@ function quote(x: unknown): x is Quote {
   return (
     record(x) &&
     typeof x.ready === "boolean" &&
+    (x.payment_method === "online" || x.payment_method === "cod") &&
+    nullableMoney(x.payment_fee_paise) &&
+    (x.payment_mode === undefined ||
+      x.payment_mode === null ||
+      x.payment_mode === "test" ||
+      x.payment_mode === "live") &&
     delivery(x.address) &&
     Array.isArray(x.lines) &&
     x.lines.length > 0 &&
@@ -158,6 +172,18 @@ function detail(x: unknown): x is Detail {
         record(y) && str(y.status) && str(y.created_at) && nullable(y.note),
     ) &&
     typeof x.can_cancel === "boolean" &&
+    (x.can_pay === undefined ||
+      x.can_pay === null ||
+      typeof x.can_pay === "boolean") &&
+    (x.payment_method === undefined ||
+      x.payment_method === null ||
+      x.payment_method === "online" ||
+      x.payment_method === "cod") &&
+    (x.payment_fee_paise === undefined || money(x.payment_fee_paise)) &&
+    (x.payment_mode === undefined ||
+      x.payment_mode === null ||
+      x.payment_mode === "test" ||
+      x.payment_mode === "live") &&
     order(x)
   );
 }
@@ -190,16 +216,57 @@ export async function changeAddress(
     addresses,
   );
 }
-export async function getQuote(selection: Selection) {
-  return checked(await client().rpc("checkout_quote", selection), quote);
+export async function getPaymentMethods() {
+  const response = await client().rpc("payment_methods");
+  // During a code-first rollout a missing new RPC must fail closed. Other
+  // errors (auth, network, authorization) remain visible and retryable.
+  if (response.error?.code === "PGRST202")
+    return { online_enabled: false, cod_enabled: false };
+  return checked(
+    response,
+    (x): x is { online_enabled: boolean; cod_enabled: boolean } =>
+      record(x) &&
+      typeof x.online_enabled === "boolean" &&
+      typeof x.cod_enabled === "boolean",
+  );
+}
+export async function getQuote(selection: Selection, method: PaymentMethod) {
+  const response = await client().rpc("payment_checkout_quote", {
+    ...selection,
+    p_method: method,
+  });
+  if (response.error?.code === "PGRST202") {
+    // Preserve read-only address/cart review on the previous Day 6 schema,
+    // but never create a legacy order or expose a payable total.
+    const prior = await client().rpc("checkout_quote", selection);
+    if (prior.error) throw Error(prior.error.message);
+    if (!record(prior.data)) throw Error("CHECKOUT_INVALID_RESPONSE");
+    const disabled = {
+      ...prior.data,
+      payment_method: method,
+      payment_mode: null,
+      payment_fee_paise: null,
+      ready: false,
+      shipping_paise: null,
+      tax_paise: null,
+      total_paise: null,
+      reservation_minutes: null,
+      digest: null,
+    };
+    if (!quote(disabled)) throw Error("CHECKOUT_INVALID_RESPONSE");
+    return disabled;
+  }
+  return checked(response, quote);
 }
 export async function createOrder(
   key: string,
   digest: string,
   selection: Selection,
+  method: PaymentMethod,
 ) {
   return checked(
-    await client().rpc("create_checkout", {
+    await client().rpc("create_payment_checkout", {
+      p_method: method,
       p_key: key,
       p_digest: digest,
       ...selection,
@@ -234,6 +301,10 @@ export async function cancelOrder(number: string) {
 export function checkoutError(e: unknown) {
   const code = e instanceof Error ? e.message : "";
   const messages: Record<string, string> = {
+    COD_AMOUNT_INELIGIBLE:
+      "Cash on delivery is unavailable for this order amount. Choose another payment method.",
+    PAYMENT_METHOD_INVALID: "Choose a valid payment method.",
+    PAYMENT_AMOUNT_INVALID: "This order amount is unavailable for payment.",
     CHECKOUT_AUTH_REQUIRED:
       "Your shopping session is no longer valid. Return to your bag and restore your session.",
     ADDRESS_MEMBER_REQUIRED:

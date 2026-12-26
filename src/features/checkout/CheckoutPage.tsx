@@ -12,6 +12,8 @@ import {
   createOrder,
   getAddresses,
   getQuote,
+  getPaymentMethods,
+  type PaymentMethod,
   lookupOrder,
   getAttempt,
   ensureAttempt,
@@ -56,6 +58,15 @@ function Checkout({ session }: { session: Session }) {
   const addresses = useResource(guest ? "guest" : "member:" + uid, () =>
     guest ? Promise.resolve([]) : getAddresses(),
   );
+  const methods = useResource("payment-methods:" + uid, getPaymentMethods);
+  const [chosen, setChosen] = useState<PaymentMethod | null>(null);
+  const method =
+    chosen ??
+    (methods.data?.online_enabled
+      ? "online"
+      : methods.data?.cod_enabled
+        ? "cod"
+        : "online");
   const [selected, setSelected] = useState<string | null>(null),
     [guestAddress, setGuestAddress] = useState<Delivery | undefined>(),
     [review, setReview] = useState<{
@@ -122,7 +133,7 @@ function Checkout({ session }: { session: Session }) {
     setError("");
     setReview(null);
     try {
-      const q = await getQuote(selection);
+      const q = await getQuote(selection, method);
       if (active.current) setReview({ selection, quote: q });
     } catch (e) {
       if (active.current) setError(checkoutError(e));
@@ -140,7 +151,12 @@ function Checkout({ session }: { session: Session }) {
       // Persist before calling the transactional endpoint; if local storage
       // is disabled fail closed rather than risk a nonrecoverable attempt.
       const key = ensureAttempt(uid),
-        receipt = await createOrder(key, review.quote.digest, review.selection);
+        receipt = await createOrder(
+          key,
+          review.quote.digest,
+          review.selection,
+          review.quote.payment_method,
+        );
       clearAttempt(uid, key);
       if (active.current) {
         void shopping.refresh();
@@ -215,7 +231,71 @@ function Checkout({ session }: { session: Session }) {
       ) : (
         <div className="bag-grid checkout-grid">
           <section className="checkout-panel">
-            <h2>Delivery address</h2>
+            <h2>Payment method</h2>
+            {methods.loading ? (
+              <p role="status">Loading payment methods…</p>
+            ) : methods.error ? (
+              <LoadError
+                text="Payment methods could not be loaded."
+                retry={methods.retry}
+              />
+            ) : review ? (
+              <p>
+                <strong>
+                  {review.quote.payment_method === "cod"
+                    ? "Cash on delivery"
+                    : "Online payment"}
+                </strong>
+                {review.quote.payment_mode === "test" ? " · Test mode" : ""}
+              </p>
+            ) : (
+              <fieldset className="payment-methods" disabled={busy}>
+                <label className="address-choice">
+                  <input
+                    type="radio"
+                    name="payment-method"
+                    value="online"
+                    checked={method === "online"}
+                    disabled={!methods.data?.online_enabled}
+                    onChange={() => setChosen("online")}
+                  />
+                  <div>
+                    <strong>Online payment</strong>
+                    <p>
+                      {methods.data?.online_enabled
+                        ? "Secure payment via Razorpay"
+                        : "Currently unavailable"}
+                    </p>
+                  </div>
+                </label>
+                <label className="address-choice">
+                  <input
+                    type="radio"
+                    name="payment-method"
+                    value="cod"
+                    checked={method === "cod"}
+                    disabled={!methods.data?.cod_enabled}
+                    onChange={() => setChosen("cod")}
+                  />
+                  <div>
+                    <strong>Cash on delivery</strong>
+                    <p>
+                      {methods.data?.cod_enabled
+                        ? "Pay when your order arrives. Eligibility and charges calculated at review."
+                        : "Currently unavailable"}
+                    </p>
+                  </div>
+                </label>
+                {!methods.data?.online_enabled &&
+                  !methods.data?.cod_enabled && (
+                    <p className="checkout-muted">
+                      No payment method is available yet. You can review
+                      delivery; orders cannot be placed.
+                    </p>
+                  )}
+              </fieldset>
+            )}
+            <h2 className="checkout-review-title">Delivery address</h2>
             {review ? (
               <>
                 <AddressText address={review.quote.address} />
@@ -238,7 +318,7 @@ function Checkout({ session }: { session: Session }) {
                 </p>
                 <AddressForm
                   initial={guestAddress}
-                  busy={busy}
+                  busy={busy || methods.loading || !!methods.error}
                   submit="Review order"
                   onSave={(a) => {
                     setGuestAddress(a);
@@ -280,7 +360,9 @@ function Checkout({ session }: { session: Session }) {
                   </Link>
                   <button
                     className="primary-button"
-                    disabled={!address || busy}
+                    disabled={
+                      !address || busy || methods.loading || !!methods.error
+                    }
                     onClick={() =>
                       address &&
                       void requestReview({ p_address_id: address.id })
@@ -301,13 +383,21 @@ function Checkout({ session }: { session: Session }) {
                   shipping={review.quote.shipping_paise}
                   tax={review.quote.tax_paise}
                   total={review.quote.total_paise}
+                  paymentFee={review.quote.payment_fee_paise}
                 />
                 {review.quote.ready ? (
                   <>
                     <p className="checkout-muted">
-                      Submitting creates an order awaiting payment and reserves
-                      stock for {review.quote.reservation_minutes} minutes. No
-                      payment will be collected here.
+                      {review.quote.payment_method === "cod" ? (
+                        "Your order will be confirmed and stock allocated. Payment is due on delivery."
+                      ) : (
+                        <>
+                          Submitting creates an order awaiting payment and
+                          reserves stock for {review.quote.reservation_minutes}{" "}
+                          minutes. Continue securely to payment from the order
+                          page.
+                        </>
+                      )}
                     </p>
                     <button
                       className="primary-button"
@@ -319,9 +409,9 @@ function Checkout({ session }: { session: Session }) {
                   </>
                 ) : (
                   <p role="status" className="checkout-error">
-                    Shipping and tax configuration is not available. Final
-                    payable amount cannot be calculated and order placement is
-                    unavailable.
+                    Shipping, tax or payment configuration is not available.
+                    Final payable amount cannot be calculated and order
+                    placement is unavailable.
                   </p>
                 )}
               </>

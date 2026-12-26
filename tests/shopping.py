@@ -57,6 +57,7 @@ def respond(route):
  elif path=='/auth/v1/token':data=session(registered if a.get('email')==registration_email else member,False)
  elif path=='/auth/v1/logout':data={}
  elif key=='store_settings':data=[]
+ elif key=='payment_methods':data={'online_enabled':False,'cod_enabled':False}
  elif key=='categories':data=[cat]
  elif key=='storefront_catalog':
   data=[dict(product_id=p['id'],slug=p['slug'],name=p['name'],category_slug=cat['slug'],category_name=cat['name'],published_at=now,featured=True,effective_price_paise=int(effective(variants[p['id']][0])),regular_price_paise=variants[p['id']][0]['price_paise'],price_varies=len(variants[p['id']])>1,image_path=p['id']+'/front.webp',image_alt='Editorial fixture') for p in products if p['slug']!=a.get('p_exclude_slug')]

@@ -5,6 +5,7 @@ import { Crumbs, Empty, LoadError } from "@/features/storefront/components";
 import { useResource } from "@/features/storefront/resource";
 import { AddressText } from "./AddressForm";
 import { cancelOrder, checkoutError, getOrder, getOrders } from "./api";
+import { PaymentButton } from "./PaymentButton";
 import { LineItems, Totals } from "./OrderSummary";
 import { formatMoney } from "./api";
 const label = (s: string) =>
@@ -18,8 +19,10 @@ const date = (s: string) =>
   });
 export function OrdersPage({
   session,
+  storeName,
 }: {
   session: Session | null | undefined;
+  storeName: string;
 }) {
   const { number } = useParams();
   if (session === undefined)
@@ -45,7 +48,11 @@ export function OrdersPage({
       </div>
     );
   return number ? (
-    <OrderDetail key={session.user.id + ":" + number} number={number} />
+    <OrderDetail
+      key={session.user.id + ":" + number}
+      number={number}
+      storeName={storeName}
+    />
   ) : (
     <OrderHistory key={session.user.id} guest={!!session.user.is_anonymous} />
   );
@@ -140,7 +147,13 @@ function OrderHistory({ guest }: { guest: boolean }) {
     </div>
   );
 }
-function OrderDetail({ number }: { number: string }) {
+function OrderDetail({
+  number,
+  storeName,
+}: {
+  number: string;
+  storeName: string;
+}) {
   const resource = useResource("order:" + number, () => getOrder(number)),
     [busy, setBusy] = useState(false),
     [confirm, setConfirm] = useState(false),
@@ -251,7 +264,33 @@ function OrderDetail({ number }: { number: string }) {
                 tax={o.tax_paise}
                 discount={o.discount_paise}
                 total={o.total_paise}
+                paymentFee={o.payment_fee_paise}
               />
+              {o.payment_method === "cod" && o.payment_status === "pending" && (
+                <p className="checkout-muted">
+                  Cash on delivery · Payment due when your order arrives.
+                </p>
+              )}
+              {o.payment_status === "review_required" && (
+                <p role="status" className="checkout-error">
+                  Payment was received but your inventory reservation is no
+                  longer valid. Your order is not confirmed. Manual resolution
+                  is required; do not submit another payment.
+                </p>
+              )}
+              {o.payment_method === "online" &&
+                o.status === "pending_payment" &&
+                (o.can_pay || o.payment_status === "processing") && (
+                  <PaymentButton
+                    number={o.order_number}
+                    amount={o.total_paise}
+                    mode={o.payment_mode}
+                    expiresAt={o.reservation_expires_at}
+                    storeName={storeName}
+                    processing={o.payment_status === "processing"}
+                    refresh={resource.retry}
+                  />
+                )}
               {o.can_cancel &&
                 (confirm ? (
                   <>

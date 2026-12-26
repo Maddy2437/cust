@@ -32,12 +32,14 @@ export function Totals({
   tax,
   total,
   discount,
+  paymentFee,
 }: {
   subtotal: string;
   shipping: string | null;
   tax: string | null;
   total: string | null;
   discount?: string;
+  paymentFee?: string | null;
 }) {
   return (
     <dl className="checkout-totals">
@@ -55,6 +57,12 @@ export function Totals({
         <dt>Shipping</dt>
         <dd>{formatMoney(shipping)}</dd>
       </div>
+      {paymentFee && paymentFee !== "0" && (
+        <div>
+          <dt>COD fee</dt>
+          <dd>{formatMoney(paymentFee)}</dd>
+        </div>
+      )}
       <div>
         <dt>Taxes</dt>
         <dd>{formatMoney(tax)}</dd>

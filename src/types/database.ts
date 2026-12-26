@@ -522,6 +522,9 @@ export type Database = {
       };
       orders: {
         Row: {
+          payment_fee_paise: number;
+          payment_method: string | null;
+          payment_mode: string | null;
           checkout_digest: string | null;
           checkout_key: string;
           contact: NonNullable<Json>;
@@ -542,6 +545,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          payment_fee_paise?: number;
+          payment_method?: string | null;
+          payment_mode?: string | null;
           checkout_digest?: string | null;
           checkout_key: string;
           contact: NonNullable<Json>;
@@ -561,6 +567,9 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          payment_fee_paise?: number;
+          payment_method?: string | null;
+          payment_mode?: string | null;
           checkout_digest?: string | null;
           checkout_key?: string;
           contact?: NonNullable<Json>;
@@ -583,6 +592,9 @@ export type Database = {
       };
       payments: {
         Row: {
+          gateway_mode: string | null;
+          gateway_receipt: string | null;
+          review_required: boolean;
           amount_paise: number;
           attempt_no: number;
           created_at: string;
@@ -597,6 +609,9 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          gateway_mode?: string | null;
+          gateway_receipt?: string | null;
+          review_required?: boolean;
           amount_paise: number;
           attempt_no: number;
           created_at?: string;
@@ -610,6 +625,9 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          gateway_mode?: string | null;
+          gateway_receipt?: string | null;
+          review_required?: boolean;
           amount_paise?: number;
           attempt_no?: number;
           created_at?: string;
@@ -1084,6 +1102,67 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      payment_methods: { Args: Record<PropertyKey, never>; Returns: Json };
+      payment_checkout_quote: {
+        Args: {
+          p_method: string;
+          p_address_id?: string;
+          p_guest_address?: Json;
+        };
+        Returns: Json;
+      };
+      create_payment_checkout: {
+        Args: {
+          p_key: string;
+          p_digest: string;
+          p_method: string;
+          p_address_id?: string;
+          p_guest_address?: Json;
+        };
+        Returns: Json;
+      };
+
+      collect_cod: { Args: { p_number: string }; Returns: Json };
+      begin_gateway: {
+        Args: {
+          p_uid: string;
+          p_guest: boolean;
+          p_number: string;
+          p_mode: string;
+        };
+        Returns: Json;
+      };
+      gateway_context: {
+        Args: { p_uid: string; p_guest: boolean; p_number: string };
+        Returns: Json;
+      };
+      attach_gateway: {
+        Args: {
+          p_uid: string;
+          p_guest: boolean;
+          p_receipt: string;
+          p_gateway_order: string;
+          p_amount: number;
+          p_currency: string;
+          p_mode: string;
+        };
+        Returns: Json;
+      };
+      apply_gateway_event: {
+        Args: {
+          p_event: string;
+          p_hash: string;
+          p_receipt: string;
+          p_gateway_order: string;
+          p_gateway_payment: string;
+          p_amount: number;
+          p_currency: string;
+          p_status: string;
+          p_mode: string;
+          p_uid?: string;
+        };
+        Returns: Json;
+      };
       adjust_stock: {
         Args: { delta: number; note: string; operation: string; v: string };
         Returns: undefined;
