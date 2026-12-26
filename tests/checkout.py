@@ -132,7 +132,16 @@ try:
   button(g,'Pay securely').click();button(g,'Fixture decline').click();text(g,'Payment failed or was declined').wait_for();assert list(orders[guest].values())[0]['payment_status']=='pending'
   button(g,'Fixture dismiss').click();button(g,'Pay securely').wait_for();assert list(orders[guest].values())[0]['payment_status']=='pending'
   button(g,'Pay securely').click();button(g,'Fixture verified').click();text(g,'Payment: Paid').wait_for();assert button(g,'Pay securely').count()==0
-  g.goto(origin+'/orders');g.get_by_role('link',name='View order').wait_for()
+  # Day 8: original guest session sees tracking and chronological delivery history.
+  tracked=list(orders[guest].values())[0]
+  tracked.update(status='shipped',delivery_status='in_transit',shipment=dict(status='in_transit',courier='Fixture Courier',awb='LOCAL-AWB-123',tracking_url='https://courier.example.test/track/fixture',dispatch_at=now,estimated_delivery_date='2026-12-30',delivered_at=None,note='In transit fixture'),delivery_history=[dict(status='dispatched',action='dispatch',note=None,created_at=now),dict(status='in_transit',action='in_transit',note='In transit fixture',created_at='2026-12-26T01:00:00Z')])
+  g.reload();expect(g.get_by_role('heading',name='Delivery tracking')).to_be_visible();text(g,'LOCAL-AWB-123').wait_for()
+  expect(g.get_by_role('link',name='Open courier tracking')).to_have_attribute('href','https://courier.example.test/track/fixture')
+  expect(g.locator('.order-timeline li').last).to_contain_text('In transit')
+  tracked['shipment']['tracking_url']='javascript:alert(1)';g.reload();text(g,'LOCAL-AWB-123').wait_for();assert g.get_by_role('link',name='Open courier tracking').count()==0
+  for w in (320,390,768,1024,1440):
+   g.set_viewport_size({'width':w,'height':844});assert g.evaluate('document.documentElement.scrollWidth<=innerWidth'),w
+  g.goto(origin+'/orders');g.get_by_role('link',name='View order').wait_for();text(g,'Delivery: In transit').wait_for()
   assert not g.evaluate("Object.keys(localStorage).filter(x=>x.startsWith('store-checkout-attempt')).length")
   gctx.close()
   octx,o=browser_page(browser,other,390);o.goto(detail_url);text(o,'Order unavailable').wait_for();assert o.get_by_text('Local fixture person').count()==0
@@ -140,6 +149,6 @@ try:
   o.goto(origin+'/checkout');fill(o);o.get_by_role('radio',name='Cash on delivery',exact=False).check();button(o,'Review order').click();text(o,'COD fee').wait_for();button(o,'Place order').click();o.wait_for_url('**/orders/ORD-*');text(o,'Cash on delivery · Payment due').wait_for()
   assert list(orders[other].values())[0]['status']=='confirmed' and list(orders[other].values())[0]['payment_status']=='pending';octx.close()
   assert not errors,errors
-  print('PASS simulated checkout browser: address add/edit/default/delete + invalid PIN, guest/member checkout, disabled configuration, price change, stale retry, lost response recovery, pending order, history, cancellation, cross-guest denial, mobile/desktop widths, mocked payment decline/dismiss/server-confirmation, COD fee and unpaid confirmation.')
+  print('PASS simulated checkout browser: address add/edit/default/delete + invalid PIN, guest/member checkout, disabled configuration, price change, stale retry, lost response recovery, pending order, history, cancellation, cross-guest denial, mobile/desktop widths, mocked payment decline/dismiss/server-confirmation, COD fee and unpaid confirmation, owner tracking, chronological timeline, unsafe URL suppression.')
   browser.close()
 finally:server.terminate();server.wait()

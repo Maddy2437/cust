@@ -50,7 +50,47 @@ export type Receipt = {
   total_paise: string;
   reservation_expires_at: string | null;
 };
-export type Order = Receipt & { created_at: string; payment_status: string };
+export type Order = Receipt & {
+  created_at: string;
+  payment_status: string;
+  delivery_status?: string;
+};
+export type Shipment = {
+  status: string;
+  courier: string | null;
+  awb: string | null;
+  dispatch_at: string | null;
+  estimated_delivery_date: string | null;
+  delivered_at: string | null;
+  tracking_url: string | null;
+  note: string | null;
+};
+export type DeliveryEvent = {
+  status: string;
+  action: string;
+  note: string | null;
+  created_at: string;
+};
+export function safeTrackingURL(raw: string | null | undefined): string | null {
+  if (
+    !raw ||
+    raw.length > 2048 ||
+    /[\s\\]/.test(raw) ||
+    Array.from(raw).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+  )
+    return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === "https:" &&
+      !u.username &&
+      !u.password &&
+      u.hostname.includes(".")
+      ? u.href
+      : null;
+  } catch {
+    return null;
+  }
+}
 export type Detail = Order & {
   payment_method?: PaymentMethod | null;
   payment_mode?: "test" | "live" | null;
@@ -64,6 +104,8 @@ export type Detail = Order & {
   lines: Line[];
   history: { status: string; created_at: string; note: string | null }[];
   can_cancel: boolean;
+  shipment?: Shipment | null;
+  delivery_history?: DeliveryEvent[];
 };
 function client() {
   if (!supabase) throw Error("CHECKOUT_AUTH_REQUIRED");
@@ -154,7 +196,29 @@ function receipt(x: unknown): x is Receipt {
   );
 }
 function order(x: unknown): x is Order {
-  return record(x) && str(x.created_at) && str(x.payment_status) && receipt(x);
+  return (
+    record(x) &&
+    str(x.created_at) &&
+    str(x.payment_status) &&
+    (x.delivery_status === undefined || str(x.delivery_status)) &&
+    receipt(x)
+  );
+}
+function shipment(x: unknown): x is Shipment | null {
+  return (
+    x === null ||
+    (record(x) &&
+      str(x.status) &&
+      [
+        "courier",
+        "awb",
+        "dispatch_at",
+        "estimated_delivery_date",
+        "delivered_at",
+        "tracking_url",
+        "note",
+      ].every((k) => nullable(x[k])))
+  );
 }
 function detail(x: unknown): x is Detail {
   return (
@@ -171,6 +235,17 @@ function detail(x: unknown): x is Detail {
       (y) =>
         record(y) && str(y.status) && str(y.created_at) && nullable(y.note),
     ) &&
+    (x.shipment === undefined || shipment(x.shipment)) &&
+    (x.delivery_history === undefined ||
+      (Array.isArray(x.delivery_history) &&
+        x.delivery_history.every(
+          (y) =>
+            record(y) &&
+            str(y.status) &&
+            str(y.action) &&
+            str(y.created_at) &&
+            nullable(y.note),
+        ))) &&
     typeof x.can_cancel === "boolean" &&
     (x.can_pay === undefined ||
       x.can_pay === null ||

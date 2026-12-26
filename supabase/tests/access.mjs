@@ -75,10 +75,15 @@ await db.exec(
 await count("orders", 1);
 await db.exec(`set test.jwt='{"aal":"aal2","is_anonymous":false}'`);
 await count("orders", 2);
-await db.exec(
-  "update orders set status='processing';insert into storage.objects values ('product-images','test/file.png')",
-);
-await count("order_status_history", 2);
+if (process.argv.some(f => f.endsWith("_order_fulfillment.sql"))) {
+  await assert.rejects(db.exec("update orders set status='processing'"), {code:"42501"});
+  await assert.rejects(db.exec("insert into shipments(order_id,status) select id,'pending' from orders limit 1"), {code:"42501"});
+  await db.exec("insert into storage.objects values ('product-images','test/file.png')");
+  await count("order_status_history", 0);
+} else {
+  await db.exec("update orders set status='processing';insert into storage.objects values ('product-images','test/file.png')");
+  await count("order_status_history", 2);
+}
 await count("products", 2);
 await db.exec(
   "reset role;update private.admin_memberships set active=false;set role authenticated",

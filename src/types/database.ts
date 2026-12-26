@@ -522,6 +522,7 @@ export type Database = {
       };
       orders: {
         Row: {
+          fulfillment_version: number;
           payment_fee_paise: number;
           payment_method: string | null;
           payment_mode: string | null;
@@ -545,6 +546,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          fulfillment_version?: number;
           payment_fee_paise?: number;
           payment_method?: string | null;
           payment_mode?: string | null;
@@ -567,6 +569,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          fulfillment_version?: number;
           payment_fee_paise?: number;
           payment_method?: string | null;
           payment_mode?: string | null;
@@ -961,6 +964,7 @@ export type Database = {
       };
       shipments: {
         Row: {
+          tracking_url: string | null;
           awb: string | null;
           courier: string | null;
           created_at: string;
@@ -975,6 +979,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          tracking_url?: string | null;
           awb?: string | null;
           courier?: string | null;
           created_at?: string;
@@ -988,6 +993,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          tracking_url?: string | null;
           awb?: string | null;
           courier?: string | null;
           created_at?: string;
@@ -1102,6 +1108,23 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_order_metrics: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_orders: {
+        Args: { p_filters: Json; p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
+      admin_order_detail: { Args: { p_order: string }; Returns: Json };
+      admin_fulfillment_update: {
+        Args: {
+          p_order: string;
+          p_operation: string;
+          p_version: number;
+          p_updated_at: string;
+          p_action: string;
+          p_payload: Json;
+        };
+        Returns: Json;
+      };
       payment_methods: { Args: Record<PropertyKey, never>; Returns: Json };
       payment_checkout_quote: {
         Args: {

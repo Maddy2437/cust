@@ -4,18 +4,38 @@ import type { Session } from "@supabase/supabase-js";
 import { Crumbs, Empty, LoadError } from "@/features/storefront/components";
 import { useResource } from "@/features/storefront/resource";
 import { AddressText } from "./AddressForm";
-import { cancelOrder, checkoutError, getOrder, getOrders } from "./api";
+import {
+  cancelOrder,
+  checkoutError,
+  getOrder,
+  getOrders,
+  safeTrackingURL,
+  type Detail,
+} from "./api";
 import { PaymentButton } from "./PaymentButton";
 import { LineItems, Totals } from "./OrderSummary";
 import { formatMoney } from "./api";
 const label = (s: string) =>
   s === "pending_payment"
     ? "Awaiting payment"
-    : s.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
+    : s === "shipped"
+      ? "Dispatched"
+      : s.replaceAll("_", " ").replace(/^./, (x) => x.toUpperCase());
+const deliveryLabel = (s: string) =>
+  s === "pending"
+    ? "Not yet shipped"
+    : s === "ready"
+      ? "Ready for dispatch"
+      : s === "failed"
+        ? "Delivery failed"
+        : s === "returned"
+          ? "Returned to sender"
+          : label(s);
 const date = (s: string) =>
   new Date(s).toLocaleString("en-IN", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: "Asia/Kolkata",
   });
 export function OrdersPage({
   session,
@@ -116,6 +136,9 @@ function OrderHistory({ guest }: { guest: boolean }) {
                 <div>
                   <strong>{formatMoney(o.total_paise)}</strong>
                   <p>Payment: {label(o.payment_status)}</p>
+                  {o.delivery_status && (
+                    <p>Delivery: {deliveryLabel(o.delivery_status)}</p>
+                  )}
                 </div>
                 <Link
                   className="outline-button"
@@ -145,6 +168,113 @@ function OrderHistory({ guest }: { guest: boolean }) {
         </>
       )}
     </div>
+  );
+}
+function DeliveryTracking({ order: o }: { order: Detail }) {
+  const s = o.shipment;
+  const link = safeTrackingURL(s?.tracking_url);
+  return (
+    <section className="order-tracking">
+      <h2 className="checkout-review-title">Delivery tracking</h2>
+      {s === undefined ? (
+        <p className="checkout-muted">
+          Delivery tracking is not available yet.
+        </p>
+      ) : !s ? (
+        <p className="checkout-muted">
+          Not yet shipped. Tracking details will appear when provided by the
+          store.
+        </p>
+      ) : (
+        <>
+          <span className="checkout-tag">{deliveryLabel(s.status)}</span>
+          <dl className="tracking-details">
+            {s.courier && (
+              <div>
+                <dt>Courier</dt>
+                <dd>{s.courier}</dd>
+              </div>
+            )}
+            {s.awb && (
+              <div>
+                <dt>Tracking number</dt>
+                <dd>{s.awb}</dd>
+              </div>
+            )}
+            {s.dispatch_at && (
+              <div>
+                <dt>Dispatch date</dt>
+                <dd>{date(s.dispatch_at)}</dd>
+              </div>
+            )}
+            {s.estimated_delivery_date && (
+              <div>
+                <dt>Estimated delivery</dt>
+                <dd>
+                  {new Date(
+                    s.estimated_delivery_date + "T00:00:00+05:30",
+                  ).toLocaleDateString("en-IN", {
+                    dateStyle: "medium",
+                    timeZone: "Asia/Kolkata",
+                  })}
+                </dd>
+              </div>
+            )}
+            {s.delivered_at && (
+              <div>
+                <dt>Delivered</dt>
+                <dd>{date(s.delivered_at)}</dd>
+              </div>
+            )}
+            {s.note && (
+              <div>
+                <dt>Delivery note</dt>
+                <dd>{s.note}</dd>
+              </div>
+            )}
+          </dl>
+          {link && (
+            <a
+              className="outline-button"
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open courier tracking
+            </a>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+function OrderTimeline({ order: o }: { order: Detail }) {
+  const events = [
+    ...o.history.map((h) => ({
+      ...h,
+      display: label(h.status),
+      kind: "Order",
+    })),
+    ...(o.delivery_history ?? []).map((h) => ({
+      ...h,
+      display:
+        h.action === "details"
+          ? "Tracking details updated"
+          : deliveryLabel(h.status),
+      kind: "Delivery",
+    })),
+  ].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  return (
+    <ol className="order-timeline">
+      {events.map((h, i) => (
+        <li key={h.created_at + ":" + i}>
+          <small>{h.kind}</small>
+          <strong>{h.display}</strong>
+          <p>{date(h.created_at)}</p>
+          {h.note && <p>{h.note}</p>}
+        </li>
+      ))}
+    </ol>
   );
 }
 function OrderDetail({
@@ -228,6 +358,10 @@ function OrderDetail({
             <h2>{o.order_number}</h2>
             <p>
               {date(o.created_at)} · Payment: {label(o.payment_status)}
+              {o.payment_method
+                ? " · " +
+                  (o.payment_method === "cod" ? "Cash on delivery" : "Online")
+                : ""}
             </p>
             {o.status === "pending_payment" && o.reservation_expires_at && (
               <p>
@@ -245,16 +379,11 @@ function OrderDetail({
               <LineItems lines={o.lines} />
               <h2 className="checkout-review-title">Delivery address</h2>
               <AddressText address={o.address} />
-              <h2 className="checkout-review-title">Status history</h2>
-              <ol className="order-timeline">
-                {o.history.map((h, i) => (
-                  <li key={h.created_at + ":" + i}>
-                    <strong>{label(h.status)}</strong>
-                    <p>{date(h.created_at)}</p>
-                    {h.note && <p>{h.note}</p>}
-                  </li>
-                ))}
-              </ol>
+              <DeliveryTracking order={o} />
+              <h2 className="checkout-review-title">
+                Order and delivery history
+              </h2>
+              <OrderTimeline order={o} />
             </section>
             <aside className="checkout-panel checkout-summary">
               <h2>Order totals</h2>

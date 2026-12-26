@@ -50,3 +50,6 @@ The canonical migration is `cust/supabase/migrations/20261226060136_catalog_oper
 
 ## Day 7 payment migration
 Orders gain immutable payment_method, payment_mode and payment_fee_paise; the fee is a component of the stored delivery charge and exposed separately to the customer. Payments gain unique gateway_receipt, gateway_mode and review_required, with one gateway record per online order. private.payment_events has a unique event ID, hash, payment FK, attempt ID, status and timestamp; RLS is enabled with no public/authenticated table privilege. No raw webhook JSON or customer PII is saved. Existing refunds remain compatible; refund execution is not implemented. New invoker RPCs delegate to pinned-search-path private routines with explicit ownership and service-role checks. Missing payment_configuration disables both methods. See DAY_7_REPORT.md for actual deployment.
+
+## Day 8 fulfillment (local migration, not deployed)
+Reuses orders, order_items, shipments, payments, inventory_reservations and order_status_history. Adds packed order state, ready/in-transit/out-for-delivery/failed shipment states, tracking_url, fulfillment_version and private.fulfillment_events with immutable actor/version/request audit. Exact migration and permissions: [Day 8 report](DAY_8_REPORT.md).

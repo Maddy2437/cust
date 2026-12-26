@@ -22,3 +22,5 @@ Use Node 24. Run `npm ci` then `npm run dev -- --port 5173`. Run `npm run lint`,
 - [Day 6 report](docs/DAY_6_REPORT.md)
 
 - [Day 7 report](docs/DAY_7_REPORT.md)
+
+- [Day 8 report — order fulfillment and tracking](docs/DAY_8_REPORT.md) (source implemented and locally verified; migration awaits separate approval).
