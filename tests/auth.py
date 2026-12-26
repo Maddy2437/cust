@@ -1,6 +1,6 @@
 """Run with Python Playwright and Chromium from the app root. All Supabase responses are simulated."""
 from playwright.sync_api import sync_playwright
-import os,base64,time,json,subprocess,sys
+import os,base64,time,json,subprocess,sys,urllib.request
 admin=os.path.basename(os.getcwd())=='admin'
 port=5174 if admin else 5173
 origin=f'http://localhost:{port}'
@@ -27,6 +27,18 @@ def respond(route):
  else:route.abort();return
  route.fulfill(status=status,json=data,headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, PUT, OPTIONS'})
 try:
+ # Wait for Vite to actually accept a local request before launching Chromium.
+ # Slow or concurrent local processes must not cause spurious auth failures.
+ deadline=time.monotonic()+20
+ while True:
+  assert server.poll() is None, "Vite exited before becoming ready"
+  try:
+   with urllib.request.urlopen(origin+"/",timeout=1) as response:
+    if response.status==200:break
+  except OSError:
+   if time.monotonic()>=deadline:raise
+  time.sleep(0.2)
+  if time.monotonic()>=deadline:raise TimeoutError("Vite startup timed out")
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
   page=browser.new_page(viewport={'width':360,'height':800})

@@ -34,6 +34,8 @@ try {
  const migrations=process.argv.slice(2);assert.equal(migrations.length,11);assert.match(migrations.at(-1),/order_fulfillment[.]sql$/);
  // Apply Day 1–7 then populate through actual checkout/payment routines.
  for(const f of migrations.slice(0,-1))await root.query(fs.readFileSync(f,"utf8"));
+ const hostedDefinition="CREATE OR REPLACE FUNCTION private.is_admin()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n select auth.uid() is not null and auth.jwt()->>'aal'='aal2' and auth.jwt()->>'is_anonymous'='false'\n and exists(select 1 from private.admin_memberships where user_id=auth.uid() and active)\n$function$\n";
+ ok((await sql(root,"select pg_get_functiondef('private.is_admin()'::regprocedure) as definition"))[0].definition===hostedDefinition,"exact deployed authorization definition");
  for(const [u,anon] of [[a,false],[b,false],[guest,true],[otherGuest,true],[staff,false],[staff2,false]])await root.query("insert into auth.users values($1,$2,$3,case when $2 then null else now() end)",[u,anon,anon?null:u+"@example.test"]);
  await root.query("insert into private.admin_memberships(user_id,active) values($1,true),($2,true)",[staff,staff2]);
  await root.query("insert into categories(id,slug,name,active) values($1,'local','Local fixture',true)",[category]);
@@ -103,6 +105,58 @@ try {
  const detail=(c,id)=>call(c,"admin_order_detail",[id]);
  const request=(d,action,payload={},key=uid())=>[d.id,key,d.version,d.updated_at,action,payload];
  const update=(c,req)=>call(c,"admin_fulfillment_update",req);
+
+ const authMatrixStart=checks;
+ const statusBefore=await detail(cs,online.id);
+ const names=[['admin_order_metrics',[]],['admin_orders',[{},20,0]],['admin_order_detail',[online.id]],['admin_fulfillment_update',request(statusBefore,'process')]];
+ const direct=(c,schema,name,args)=>sql(c,`select ${schema}.${schema==='private'&&name==='admin_fulfillment_update'?'fulfillment_update':name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) as r`,args);
+ // All requested identities tested against all four RPCs plus their direct checked private counterparts.
+ const none=await connect(), guestAal2=await connect(), revoked=await connect(), memberAal2=await connect();
+ await none.query("set role authenticated"); // authenticated DB role, but no JWT identity.
+ await identity(guestAal2,guest,true,"aal2");
+ await identity(memberAal2,a,false,"aal2");
+ await identity(revoked,staff2,false,"aal2");
+ await root.query("update private.admin_memberships set active=false where user_id=$1",[staff2]);
+ // Confirm identity was legitimately established before rejecting revocation later.
+ await identity(cs2,staff,false,"aal1");
+ const cases=[
+ ['unauthenticated',visitor,/permission denied/],
+ ['missing JWT identity',none,/FULFILLMENT_STAFF_REQUIRED/],
+ ['anonymous AAL1',cg,/FULFILLMENT_STAFF_REQUIRED/],
+ ['anonymous AAL2',guestAal2,/FULFILLMENT_STAFF_REQUIRED/],
+ ['customer AAL1',ca,/FULFILLMENT_STAFF_REQUIRED/],
+ ['customer AAL2',memberAal2,/FULFILLMENT_STAFF_REQUIRED/],
+ ['admin AAL1',cs2,/FULFILLMENT_STAFF_REQUIRED/],
+ ['revoked admin AAL2',revoked,/FULFILLMENT_STAFF_REQUIRED/],
+ ['service role',svc,/permission denied/]
+ ];
+ for(const [label,c,expected] of cases){
+  for(const schema of ['public','private'])for(const [name,args] of names)
+   await deny(()=>direct(c,schema,name,args),expected);
+  console.log('AUTH MATRIX',label,'DENIED 8/8');
+ }
+ // Positive AAL2 read and actual valid transition via both endpoints: rollback test-only write.
+ for(const schema of ['public','private']){
+   for(const [name,args] of names.slice(0,3)){
+     const [result]=await direct(cs,schema,name,args);ok(result.r!==null,"AAL2 read "+schema+" "+name);
+   }
+   await cs.query("begin");
+   try {const [result]=await direct(cs,schema,names[3][0],names[3][1]);ok(result.r.status==="processing","AAL2 authorized actual transition "+schema);}
+   finally{await cs.query("rollback");}
+ }
+ console.log('AUTH MATRIX active administrator AAL2 ALLOWED 8/8');
+ // No client may write directly to authoritative order, shipment, item, history, inventory, payment or membership tables.
+ for(const role of ['anon','authenticated']){
+   const result=await sql(root,`select c.relname,not(has_any_column_privilege($1,c.oid,'INSERT') or has_any_column_privilege($1,c.oid,'UPDATE') or has_table_privilege($1,c.oid,'DELETE,TRUNCATE')) as denied
+     from pg_class c join pg_namespace n on n.oid=c.relnamespace where (n.nspname='public' and c.relname in ('orders','shipments','order_items','order_status_history','payments','inventory_reservations')) or (n.nspname='private' and c.relname='admin_memberships')`,[role]);
+   ok(result.length===7&&result.every(x=>x.denied),"no direct writes by "+role);
+ }
+ const funcs=await sql(root,`select p.proname,not(has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('service_role',p.oid,'execute')) denied from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname in ('immutable_fulfillment_history','fulfillment_staff','fulfillment_allocated','fulfillment_cancel_allowed','fulfillment_actions','fulfillment_shipment','fulfillment_attention','fulfillment_list_row')`);
+ ok(funcs.length===8&&funcs.every(x=>x.denied),"internal helper functions inaccessible to API roles");
+ console.log('AUTH MATRIX additional assertions:',checks-authMatrixStart);
+ await root.query("update private.admin_memberships set active=true where user_id=$1",[staff2]);
+ await identity(cs2,staff2,false,"aal2");
+
  const step=async(id,action,payload={})=>update(cs,request(await detail(cs,id),action,payload));
  const m=await call(cs,"admin_order_metrics");ok(m.total===5&&m.new===2&&m.confirmed===3&&m.delivered===0,"real dashboard metrics");
  let list=await call(cs,"admin_orders",[{sort:"newest"},2,0]);ok(list.count===5&&list.rows.length===2,"correct pagination");
