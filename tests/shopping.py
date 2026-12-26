@@ -148,7 +148,7 @@ try:
   button(page,'Update quantity').click();expect(page.locator('.bag-line').first.locator('output')).to_have_text('1')
   variants['p1'][0]['quantity_limit']=5
   page.get_by_role('button',name='Refresh',exact=True).click()
-  page.get_by_role('link',name='Proceed to checkout').click();wait_text(page,'Checkout is coming next')
+  page.get_by_role('link',name='Proceed to checkout').click();wait_text(page,'Checkout')
   page.goto(origin+'/shop');page.locator('.product-card').first.wait_for()
   page.locator('.product-card').first.get_by_role('button',name='Save to wishlist').click()
   wait_text(page,'Saved to your wishlist.')
@@ -199,7 +199,7 @@ try:
   assert carts[registered]['v3']['quantity']==1 and not carts[source]
   regctx.close()
   assert not errors,errors
-  print(f'PASS simulated shopping browser: add/duplicate/variant/quantity, price + stock warnings, refresh, guest isolation, wishlist card/detail/move, guest login and registration-intent transfer, retry/persistence, remove/clear, API recovery, checkout placeholder, 5 responsive widths; {len(actions)} mutations')
+  print(f'PASS simulated shopping browser: add/duplicate/variant/quantity, price + stock warnings, refresh, guest isolation, wishlist card/detail/move, guest login and registration-intent transfer, retry/persistence, remove/clear, API recovery, checkout navigation, 5 responsive widths; {len(actions)} mutations')
   browser.close()
 except Exception:
  print('DEBUG guests',guests,'actions',actions,'errors',errors)

@@ -420,23 +420,3 @@ export function WishlistPage() {
     </div>
   );
 }
-export function CheckoutPlaceholder() {
-  return (
-    <div className="page-shell entry-page">
-      <Crumbs
-        items={[{ label: "Shopping bag", to: "/bag" }, { label: "Checkout" }]}
-      />
-      <Empty
-        title="Checkout is coming next"
-        action={
-          <Link className="primary-button" to="/bag">
-            Back to shopping bag <ArrowLeft size={17} />
-          </Link>
-        }
-      >
-        No order, payment or stock reservation has been created. Your bag is
-        saved for later.
-      </Empty>
-    </div>
-  );
-}

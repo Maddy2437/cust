@@ -20,6 +20,8 @@ export type Database = {
           country: string;
           created_at: string;
           id: string;
+          is_default: boolean;
+          landmark: string | null;
           line1: string;
           line2: string | null;
           phone: string;
@@ -35,6 +37,8 @@ export type Database = {
           country: string;
           created_at?: string;
           id?: string;
+          is_default?: boolean;
+          landmark?: string | null;
           line1: string;
           line2?: string | null;
           phone: string;
@@ -49,6 +53,8 @@ export type Database = {
           country?: string;
           created_at?: string;
           id?: string;
+          is_default?: boolean;
+          landmark?: string | null;
           line1?: string;
           line2?: string | null;
           phone?: string;
@@ -404,8 +410,10 @@ export type Database = {
           created_at: string;
           discount_paise: number;
           id: string;
+          line_subtotal_paise: number | null;
           name: string;
           order_id: string;
+          product_id: string;
           quantity: number;
           size: string;
           sku: string;
@@ -420,8 +428,10 @@ export type Database = {
           created_at?: string;
           discount_paise: number;
           id?: string;
+          line_subtotal_paise?: never;
           name: string;
           order_id: string;
+          product_id: string;
           quantity: number;
           size: string;
           sku: string;
@@ -435,8 +445,10 @@ export type Database = {
           created_at?: string;
           discount_paise?: number;
           id?: string;
+          line_subtotal_paise?: never;
           name?: string;
           order_id?: string;
+          product_id?: string;
           quantity?: number;
           size?: string;
           sku?: string;
@@ -451,6 +463,13 @@ export type Database = {
             columns: ["order_id"];
             isOneToOne: false;
             referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey";
+            columns: ["product_id"];
+            isOneToOne: false;
+            referencedRelation: "products";
             referencedColumns: ["id"];
           },
           {
@@ -503,6 +522,7 @@ export type Database = {
       };
       orders: {
         Row: {
+          checkout_digest: string | null;
           checkout_key: string;
           contact: NonNullable<Json>;
           created_at: string;
@@ -510,6 +530,7 @@ export type Database = {
           discount_paise: number;
           id: string;
           order_number: string;
+          reservation_expires_at: string | null;
           shipping_address: NonNullable<Json>;
           shipping_paise: number;
           status: string;
@@ -521,6 +542,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          checkout_digest?: string | null;
           checkout_key: string;
           contact: NonNullable<Json>;
           created_at?: string;
@@ -528,6 +550,7 @@ export type Database = {
           discount_paise: number;
           id?: string;
           order_number: string;
+          reservation_expires_at?: string | null;
           shipping_address: NonNullable<Json>;
           shipping_paise: number;
           status: string;
@@ -538,6 +561,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          checkout_digest?: string | null;
           checkout_key?: string;
           contact?: NonNullable<Json>;
           created_at?: string;
@@ -545,6 +569,7 @@ export type Database = {
           discount_paise?: number;
           id?: string;
           order_number?: string;
+          reservation_expires_at?: string | null;
           shipping_address?: NonNullable<Json>;
           shipping_paise?: number;
           status?: string;
@@ -1064,7 +1089,37 @@ export type Database = {
         Returns: undefined;
       };
       admin_access: { Args: Record<PropertyKey, never>; Returns: boolean };
+      cancel_checkout: { Args: { p_number: string }; Returns: Json };
+      change_address: {
+        Args: {
+          p_action: string;
+          p_address?: Json;
+          p_default?: boolean;
+          p_id?: string;
+        };
+        Returns: Json;
+      };
+      checkout_quote: {
+        Args: { p_address_id?: string; p_guest_address?: Json };
+        Returns: Json;
+      };
       claim_guest_transfer: { Args: { p_token: string }; Returns: Json };
+      create_checkout: {
+        Args: {
+          p_address_id?: string;
+          p_digest: string;
+          p_guest_address?: Json;
+          p_key: string;
+        };
+        Returns: Json;
+      };
+      customer_addresses: { Args: Record<PropertyKey, never>; Returns: Json };
+      customer_order: { Args: { p_number: string }; Returns: Json };
+      customer_orders: {
+        Args: { p_limit?: number; p_offset?: number };
+        Returns: Json;
+      };
+      lookup_checkout: { Args: { p_key: string }; Returns: Json };
       prepare_guest_transfer: { Args: { p_email: string }; Returns: string };
       shopping_change: {
         Args: {

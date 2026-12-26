@@ -28,3 +28,20 @@ The existing public string store_settings keys store_name/support_email/shipping
 No new browser environment variables are required. Both shopping migrations were applied to clothing-store-prod and the local filenames match actual hosted history. Keep `.env.local` ignored, never embed service-role credentials. The same-browser transfer capability needs browser localStorage and PKCE confirmation; test with an authorized existing guest and confirmed account only after a real catalog is available. No temporary real accounts or fixtures on hosted Supabase. Production Vercel redirect configuration, actual auth email lifecycle, CLI linking and staff Storage validation remain pending.
 
 Local commands: use Node 24, npm ci, npm run typecheck, npm run lint, npm run build. For isolated database tests install @electric-sql/pglite@0.6.4 in a disposable directory and make it resolvable by the test scripts (or copy them to that directory); pass all migrations in timestamp order. For browser tests use Python Playwright and a local Chromium binary via CHROMIUM. Run `python tests/shopping.py` from cust; it intercepts only shopping.invalid and uses entirely simulated data. DAY5_SCREENSHOTS is optional output folder. Run `python tests/hosted_shopping_api.py` with verified ignored public configuration to check negative production REST access. Read-only hosted SQL checks are in supabase/tests/hosted_shopping.sql. Do not conflate local/mocked results with actual authenticated production tests.
+
+## Day 6 checkout configuration and isolated tests
+No new frontend environment variable, service-role credentials, or external scheduler secret. Never set pricing in VITE variables. The private store_settings key checkout_configuration is deliberately absent in production. After the owner approves policies and finishes the payment/acceptance gate, an authorized MFA administrator or trusted database operator can set its JSON object with ALL of: enabled (boolean true), shipping_paise (explicit nonnegative integer paise), tax_basis_points (explicit nonnegative integer up to 10000; uniform rate), tax_on_shipping (boolean), reservation_minutes (explicit integer 5–60). Missing/malformed/disabled config refuses order creation; no inferred free shipping or tax. Zero must be a conscious approved charge/rate. No example amount is business policy. Tax uses half-up per line and optional shipping tax. Confirm actual applicable tax/rounding and any per-product GST requirements before enablement; this is not a tax compliance implementation.
+
+Verify pg_cron with cron.job and cron.job_run_details (trusted database operator only); clothing-checkout-expire runs every minute. Monitor failures and backlog. Local isolated test setup:
+```sh
+# From cust (migrations passed as absolute paths).
+scratch=$(mktemp -d)
+npm install --prefix "$scratch" embedded-postgres@17.12.0-beta.19 pg@8.23.1
+cp supabase/tests/checkout_pg.mjs "$scratch/"
+node "$scratch/checkout_pg.mjs" "$PWD"/supabase/migrations/*.sql
+# Requires non-root local user, unused loopback TCP port 55436.
+# Expected PASS 77 assertions and two observed lock waits.
+CHROMIUM=/path/to/chromium python tests/checkout.py
+python tests/hosted_checkout_api.py  # verified ignored .env.local, negative checks only
+```
+No hosted accounts, fixtures, or fake transactions. Run hosted_checkout.sql against the verified clothing-store-prod only; it performs rollback-only negative role tests. The actual Supabase CLI is available locally but remote CLI link remains pending. Keep first administrator [ADMIN_EMAIL_PLACEHOLDER]; provision only when owner supplies approved real identity.

@@ -155,6 +155,7 @@ export function Footer({ settings }: { settings: Settings }) {
           <Link to="/shop">Shop all</Link>
           <Link to="/categories">Categories</Link>
           <Link to="/account">Your account</Link>
+          <Link to="/orders">My orders</Link>
         </div>
         <div>
           <h2>Customer care</h2>

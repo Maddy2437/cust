@@ -10,11 +10,10 @@ import { useResource } from "@/features/storefront/resource";
 import { supabase as db } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
 import { ShoppingProvider } from "@/features/shopping/Provider";
-import {
-  CartPage,
-  WishlistPage,
-  CheckoutPlaceholder,
-} from "@/features/shopping/Pages";
+import { CartPage, WishlistPage } from "@/features/shopping/Pages";
+import { CheckoutPage } from "@/features/checkout/CheckoutPage";
+import { AddressesPage } from "@/features/checkout/AddressesPage";
+import { OrdersPage } from "@/features/checkout/OrdersPage";
 import { clearTransfer, prepareTransfer } from "@/features/shopping/api";
 const titles = {
   login: "Welcome back",
@@ -178,7 +177,19 @@ export default function App() {
           />
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/bag" element={<CartPage />} />
-          <Route path="/checkout" element={<CheckoutPlaceholder />} />
+          <Route
+            path="/checkout"
+            element={<CheckoutPage session={session} />}
+          />
+          <Route
+            path="/addresses"
+            element={<AddressesPage session={session} />}
+          />
+          <Route path="/orders" element={<OrdersPage session={session} />} />
+          <Route
+            path="/orders/:number"
+            element={<OrdersPage session={session} />}
+          />
           <Route
             path="/information/:topic"
             element={<Information settings={config} />}
@@ -219,6 +230,8 @@ export default function App() {
                 <>
                   <h1>Your account</h1>
                   <p>{session.user.email}</p>
+                  <Link to="/addresses">Delivery addresses</Link>
+                  <Link to="/orders">My orders</Link>
                   <Link to="/reset">Change password</Link>
                   <button
                     className="primary-button"

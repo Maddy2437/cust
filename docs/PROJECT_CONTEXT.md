@@ -11,3 +11,6 @@ Single clothing merchant: sarees, kurtis, co-ord sets, ethnic, women's, kids' an
 - Production domains, hosting and Supabase project ownership, payment-provider merchant readiness, expected budget.
 - Review moderation and analytics definitions; define net revenue vs gross collected.
 Defaults are proposals, not live store policies. Business owner supplies approved policy copy and legal/tax treatment before release.
+
+## Day 6 release gate
+The order-creation infrastructure is deployed, but no checkout pricing configuration or business data was inserted. The owner must approve real India delivery coverage, shipping fees, tax treatment/rounding (including shipping), reservation duration and cancellation policy. The Day 6 calculator supports a uniform explicitly configured rate, not general mixed-rate GST or invoicing. Do not enable production checkout until those decisions, a real catalog, the active expiry job, payment milestone and authorized end-to-end acceptance are complete. First administrator remains [ADMIN_EMAIL_PLACEHOLDER]. No real customer test identities have been approved.

@@ -1,5 +1,5 @@
 # cust
-Customer storefront for a single clothing merchant. React, strict TypeScript, Vite, Tailwind, React Router, Lucide and Supabase. The cust repository owns the shared database. Day 5 adds persistent guest/customer shopping bags, wishlists and secure guest merge to the Day 4 storefront. Checkout is an explicitly non-processing placeholder; production acceptance depends on approved store identity, real catalogue and authorized customer/staff tests.
+Customer storefront for a single clothing merchant. React, strict TypeScript, Vite, Tailwind, React Router, Lucide and Supabase. The cust repository owns the shared database. Day 6 adds saved addresses, guest delivery, backend-reviewed checkout, transactional pending orders, inventory holds/expiry and customer order history to the existing storefront and shopping state. Checkout remains disabled until the owner approves pricing and reservation configuration. No payment processing; production acceptance depends on a real catalog, approved business configuration and authorized customer/staff tests.
 
 ## Development
 Use Node 24. Run `npm ci` then `npm run dev -- --port 5173`. Run `npm run lint`, `npm run typecheck` and `npm run build` before release. Format source with `npm run format`.
@@ -18,3 +18,5 @@ Use Node 24. Run `npm ci` then `npm run dev -- --port 5173`. Run `npm run lint`,
 - [Day 4 report](docs/DAY_4_REPORT.md)
 
 - [Day 5 report](docs/DAY_5_REPORT.md)
+
+- [Day 6 report](docs/DAY_6_REPORT.md)
