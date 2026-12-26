@@ -1,22 +1,28 @@
 # Authentication and access controls
 Both clients use Supabase Auth with separate storage keys, PKCE, session restoration and local sign-out. The customer routes are /login, /register, /forgot, /reset and /account. Email confirmation is required. The reset form uses a valid session after the recovery link exchange and also supports a signed-in password change. The admin app exposes /login and a restricted /admin gate. Each access check calls admin_access under the caller JWT. Client state only controls rendering.
 
-## First administrator
-1. Have a trusted project operator create a dedicated permanent Auth identity using the store dashboard. Verify the email, account owner and UUID out of band. Never use customer profile flags.
-2. Enable TOTP in hosted Auth. Sign in to the admin app, select Set up authenticator and verify the code. Enrollment alone confers no staff access.
-3. A trusted operator checks the UUID, confirmed email and verified TOTP factor in Auth. From a trusted SQL session only, substitute that verified UUID below. No administrator was provisioned automatically.
+## First administrator — deferred
+Reserved email marker `[ADMIN_EMAIL_PLACEHOLDER]`. Keep this marker in source. Never send it to Auth or insert it into a database. No automatic bootstrap, browser role flag or email allowlist grants access.
+
+1. Wait for the owner to supply and approve the actual mailbox privately. Confirm the dashboard project is clothing-store-prod (chnfvvtfvcccleyqvhap). Dashboard OAuth and store Auth are separate.
+2. In Authentication → Users, invite the approved permanent identity using the trusted operator account after configuring an appropriate invitation callback, or verify the existing dedicated store identity. The owner must complete email verification and set their own password. Verify the exact email and Auth UUID independently. Stop on any mismatch.
+3. Have the owner sign in at the staff app /login, choose Set up authenticator, scan privately and verify the TOTP. Check that access remains denied before membership. Never record the QR code or a one-time code.
+4. Only after explicit authorization, use the store SQL editor with a trusted operator. Substitute the independently verified UUID and actual address in a private execution copy only. Leave the repository unchanged. Confirm no current administrator exists. The following template refuses the literal email marker and checks the verified factor.
 
 ```sql
 insert into private.admin_memberships(user_id,active)
 select u.id,true from auth.users u
-where u.id = '<verified-uuid>'::uuid and u.email_confirmed_at is not null
-and u.is_anonymous is false and exists (
- select 1 from auth.mfa_factors f where f.user_id=u.id
- and f.factor_type='totp' and f.status='verified'
-);
+where u.id = '<verified-uuid>'::uuid
+and lower(u.email) = lower('[ADMIN_EMAIL_PLACEHOLDER]')
+and u.email not like '[%' and u.email_confirmed_at is not null
+and u.is_anonymous is false
+and not exists (select 1 from private.admin_memberships where active)
+and exists (select 1 from auth.mfa_factors f where f.user_id=u.id
+            and f.factor_type='totp' and f.status='verified')
+returning user_id;
 ```
 
-4. Check exactly one row was created. Sign in again with MFA. Revoke by setting active=false for that UUID in the same trusted environment and revoke sessions. The membership table intentionally has no browser policies. A private helper checks current membership, non-anonymous status and aal2. Keep private outside exposed schemas.
+5. Require one returned UUID matching the approved owner. Stop on zero rows or conflict. Sign out and sign in again. Confirm admin_access returns false before MFA and true only after the challenge. Test an authorized image upload and verify draft visibility from a separate guest session. To revoke, disable the exact membership and revoke its sessions. Never weaken the private schema restrictions.
 
 ## Policy rationale
 - Published policies allow active categories, visible products, their images and active variants, plus limited approved review columns. Storefront settings expose only string values for store_name, support_email and shipping_notice. Never store secrets here.
