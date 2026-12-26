@@ -24,3 +24,7 @@ Lock inventory rows in deterministic variant order, verify available = on_hand -
 
 ## Day 2
 The canonical cust/supabase/migrations directory tracks hosted versions 20261226052756 (unchanged foundation SQL, renamed to match hosted history), 20261226053007 (access controls and private image bucket) and 20261226053144 (restrict platform event trigger). The Supabase integration generated src/types/database.ts from the hosted schema. Both apps use the same Tables aliases in src/types/contract.ts. Check both files for byte equality after schema changes. Snapshot JSON and text state fields need runtime validation.
+
+
+## Day 3 catalog operations
+The canonical migration is `cust/supabase/migrations/20261226060136_catalog_operations.sql` (already deployed). No additional tables: inventory initializes for each variant; staff update only the low-stock threshold directly. The stock RPC serializes on the inventory row, rejects changes below reserved stock and commits one audit movement per operation UUID. Publication requires a valid active category, active variant, and an existing linked image. Category/product deletion is limited by references and product status. Variant retirement preserves history. SKU uniqueness is case-insensitive. `store_overview()` is a staff-only invoker RPC; money aggregates are decimal paise strings. Generated TypeScript contracts are shared.

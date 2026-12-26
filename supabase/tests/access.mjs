@@ -27,7 +27,11 @@ await assert.rejects(
 await db.exec(`insert into private.admin_memberships(user_id,active) values('${b}',true);
 insert into profiles(user_id,display_name) values ('${a}','a'),('${b}','b');
 insert into categories(slug,name,active) values('a','a',true),('b','b',false);
-insert into products(category_id,slug,name,description,status,published_at) select id,'a','a','','published',now() from categories where active;
+insert into products(category_id,slug,name,description,status,published_at) select id,'a','a','','draft',null from categories where active;
+insert into product_variants(product_id,sku,size,color,price_paise,active) select id,'A','M','Red',100,true from products where slug='a';
+insert into storage.objects(bucket_id,name) select 'product-images',id::text||'/photo.png' from products where slug='a';
+insert into product_images(product_id,object_path,alt_text,position) select id,id::text||'/photo.png','Front',0 from products where slug='a';
+update products set status='published' where slug='a';
 insert into products(category_id,slug,name,description,status) select id,'b','b','','draft' from categories where active;
 insert into orders(user_id,order_number,checkout_key,contact,shipping_address,currency,subtotal_paise,discount_paise,shipping_paise,tax_paise,total_paise,status) select id,id::text,gen_random_uuid(),'{}','{}','INR',100,0,0,0,100,'confirmed' from auth.users;
 set role anon;`);

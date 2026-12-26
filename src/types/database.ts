@@ -1061,6 +1061,21 @@ export type Database = {
         Returns: undefined;
       };
       admin_access: { Args: Record<PropertyKey, never>; Returns: boolean };
+      store_overview: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          active_categories: number;
+          active_variants: number;
+          available_units: number;
+          gross_collected_paise: string;
+          low_stock_variants: number;
+          pending_orders: number;
+          products_total: number;
+          published_products: number;
+          refunded_paise: string;
+          total_orders: number;
+        }[];
+      };
     };
     Enums: {
       [_ in never]: never;
